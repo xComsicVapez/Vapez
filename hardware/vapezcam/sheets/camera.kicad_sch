@@ -1,0 +1,22 @@
+(kicad_sch (version 20230121) (generator eeschema)
+  (uuid "3f05864f-a78b-456a-9fbb-bae70dde3840")
+  (paper "A4")
+  (title_block
+    (title "VapezCam — Camera")
+    (date "2026-12-09")
+    (rev "A")
+    (company "Vapez")
+    (comment 1 "Minimal CM4 Lite Cam3 + Tailscale SSH carrier")
+    (comment 2 "55.0 x 40.0 mm — outline = CM4")
+    (comment 3 "CM4IO library: Raspberry Pi design files / CC BY template lineage")
+  )
+  (lib_symbols)
+  (text "J2 = FH12-22S-0.5SH Camera Module 3 FPC\nCAM1_D0_N/P -> FPC 2/3 (CM4 115/117)\nCAM1_D1_N/P -> FPC 5/6 (121/123)\nCAM1_C_N/P  -> FPC 8/9 (127/129)\nCAM1_D2_N/P -> FPC 11/12 (133/135)\nCAM1_D3_N/P -> FPC 14/15 (139/141)\nCamera_GPIO  -> FPC 17 CAM_IO0 (97)\nSCL0/SDA0    -> FPC 20/21 (80/82)\nCSI_3V3      -> FPC 22\nRoute 100 ohm diff; intra-pair <=0.15mm; shortest escape"
+    (at 25.4 25.4 0)
+    (effects (font (size 1.5 1.5)) (justify left top))
+    (uuid "2af24611-f0b3-416a-9f79-ad08a24a8478")
+  )
+  (sheet_instances
+    (path "/" (page "1"))
+  )
+)

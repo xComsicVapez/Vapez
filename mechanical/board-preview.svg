@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="520" viewBox="0 0 700 520">
+  <defs>
+    <linearGradient id="pcb" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1a5c3a"/>
+      <stop offset="100%" stop-color="#0d3d26"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="4" dy="6" stdDeviation="6" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <rect width="700" height="520" fill="#0b1220"/>
+  <text x="40" y="42" fill="#e8f0ea" font-family="IBM Plex Sans, Segoe UI, sans-serif" font-size="28" font-weight="700">VapezCam</text>
+  <text x="40" y="70" fill="#8fb89a" font-family="IBM Plex Sans, Segoe UI, sans-serif" font-size="14">55.0 × 40.0 mm — outline = CM4 · no spare PCB</text>
+
+  <!-- scale: 10px = 1mm → 550x400 -->
+  <g transform="translate(75,110)" filter="url(#shadow)">
+    <rect x="0" y="0" width="550" height="400" rx="6" fill="url(#pcb)" stroke="#6dffb0" stroke-width="2"/>
+    <!-- CM4 body -->
+    <rect x="120" y="60" width="310" height="280" rx="4" fill="#121212" stroke="#3a3a3a" stroke-width="2"/>
+    <text x="275" y="200" text-anchor="middle" fill="#cfcfcf" font-family="IBM Plex Mono, monospace" font-size="20">CM4 Lite WiFi</text>
+    <text x="275" y="228" text-anchor="middle" fill="#888" font-family="IBM Plex Mono, monospace" font-size="12">55×40 module fills board</text>
+    <!-- USB-C edge -->
+    <rect x="-18" y="150" width="40" height="100" rx="8" fill="#c0c4c8" stroke="#222" stroke-width="2"/>
+    <text x="2" y="270" text-anchor="middle" fill="#b8e0c4" font-family="IBM Plex Sans, sans-serif" font-size="12">USB-C</text>
+    <text x="2" y="288" text-anchor="middle" fill="#7a9" font-family="IBM Plex Sans, sans-serif" font-size="10">5V + SSH gadget</text>
+    <!-- Camera FPC -->
+    <rect x="500" y="40" width="60" height="120" rx="3" fill="#222" stroke="#f0d878" stroke-width="2"/>
+    <text x="530" y="175" text-anchor="middle" fill="#f0d878" font-family="IBM Plex Sans, sans-serif" font-size="12">CAM1</text>
+    <text x="530" y="192" text-anchor="middle" fill="#bba" font-family="IBM Plex Sans, sans-serif" font-size="10">Cam Module 3</text>
+    <!-- microSD -->
+    <rect x="500" y="260" width="70" height="90" rx="3" fill="#1a1a1a" stroke="#9ec0ff" stroke-width="2"/>
+    <rect x="545" y="275" width="40" height="60" rx="2" fill="#2a2a2a" stroke="#9ec0ff" stroke-width="1"/>
+    <text x="530" y="370" text-anchor="middle" fill="#9ec0ff" font-family="IBM Plex Sans, sans-serif" font-size="12">microSD</text>
+    <!-- BOOT -->
+    <circle cx="55" cy="80" r="14" fill="#333" stroke="#fff" stroke-width="2"/>
+    <text x="55" y="110" text-anchor="middle" fill="#ddd" font-family="IBM Plex Sans, sans-serif" font-size="11">BOOT</text>
+    <!-- antenna keepout -->
+    <rect x="130" y="70" width="90" height="70" fill="none" stroke="#ff7a7a" stroke-width="1.5" stroke-dasharray="6 4"/>
+    <text x="175" y="108" text-anchor="middle" fill="#ff7a7a" font-family="IBM Plex Sans, sans-serif" font-size="11">ANT</text>
+    <!-- holes -->
+    <circle cx="145" cy="85" r="8" fill="#0b1220" stroke="#6dffb0"/>
+    <circle cx="405" cy="85" r="8" fill="#0b1220" stroke="#6dffb0"/>
+    <circle cx="145" cy="315" r="8" fill="#0b1220" stroke="#6dffb0"/>
+    <circle cx="405" cy="315" r="8" fill="#0b1220" stroke="#6dffb0"/>
+  </g>
+
+  <g font-family="IBM Plex Sans, sans-serif" fill="#c5d6cb" font-size="13">
+    <text x="40" y="545"></text>
+  </g>
+  <text x="40" y="490" fill="#9db8a8" font-family="IBM Plex Sans, sans-serif" font-size="13">Commands: Tailscale SSH anywhere · USB-C serial when plugged in · no UART header</text>
+  <text x="40" y="510" fill="#6f8f7c" font-family="IBM Plex Sans, sans-serif" font-size="12">Outline = CM4 only (55×40 mm). Connectors are edge-mounted; zero spare PCB.</text>
+</svg>
