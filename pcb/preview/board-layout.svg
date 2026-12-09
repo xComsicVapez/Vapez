@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -6 54.0 64.0" width="720" height="900">
+<rect x="-6" y="-6" width="100%" height="100%" fill="#0f1115"/>
+<rect x="0" y="0" width="40.0" height="50.0" fill="#1a2332" stroke="#7dd3a7" stroke-width="0.15" />
+<rect x="0.5" y="0.4" width="27" height="4.5" fill="#243044" stroke="#e8b86d" stroke-width="0.1" stroke-dasharray="0.4 0.3" />
+<text x="1" y="2.8" font-size="1.2" font-family="IBM Plex Mono, ui-monospace, monospace" fill="#e8b86d">ANTENNA KEEPOUT</text>
+<rect x="6.3" y="7.5" width="15.4" height="20.5" fill="#2a3548" stroke="#9ecbff" stroke-width="0.12" />
+<text x="7" y="10" font-size="1.2" font-family="IBM Plex Mono, ui-monospace, monospace" fill="#9ecbff">U1 ESP32-S3-MINI-1</text>
+<rect x="7.5" y="30.5" width="13" height="3.2" fill="#3a4559" stroke="#f0a6ca" stroke-width="0.12" />
+<text x="8" y="32.5" font-size="1.1" font-family="IBM Plex Mono, ui-monospace, monospace" fill="#f0a6ca">J2 OV3660 FPC</text>
+<rect x="29" y="12" width="8" height="15" fill="#334155" stroke="#fbbf24" stroke-width="0.12" />
+<text x="29.5" y="15" font-size="1.1" font-family="IBM Plex Mono, ui-monospace, monospace" fill="#fbbf24">J3 microSD</text>
+<rect x="14.5" y="45.5" width="11" height="3.2" fill="#3a4559" stroke="#c5d0e0" stroke-width="0.12" />
+<text x="16" y="47.6" font-size="1.1" font-family="IBM Plex Mono, ui-monospace, monospace" fill="#c5d0e0">J1 USB-C</text>
+<rect x="28" y="34" width="8" height="8" fill="#334155" stroke="#a3e635" stroke-width="0.1" />
+<text x="28.5" y="38" font-size="1.1" font-family="IBM Plex Mono, ui-monospace, monospace" fill="#a3e635">LDOs</text>
+<text x="0" y="-2.2" font-size="1.3" font-family="IBM Plex Mono, ui-monospace, monospace" fill="#e8eef7">INVISIBLE CAM A3  ·  40 × 50 mm  ·  JLCPCB Gerber package</text>
+<text x="0" y="53.0" font-size="1.05" font-family="IBM Plex Mono, ui-monospace, monospace" fill="#8b9bb4">Upload pcb/jlcpcb/InvisibleCam-A3-JLCPCB-Gerbers.zip</text>
+<text x="17.0" y="-0.7" font-size="1.0" font-family="IBM Plex Mono, ui-monospace, monospace" fill="#7dd3a7">40.0 mm</text>
+<text x="41.4" y="25.0" font-size="1.0" font-family="IBM Plex Mono, ui-monospace, monospace" fill="#7dd3a7" transform="rotate(90 41.4 25.0)">50.0 mm</text>
+</svg>

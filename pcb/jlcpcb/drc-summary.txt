@@ -1,0 +1,2 @@
+severity={'warning': 40, 'error': 45}
+kinds={'silk_overlap': 1, 'silk_over_copper': 7, 'solder_mask_bridge': 13, 'lib_footprint_issues': 28, 'hole_near_hole': 21, 'silk_edge_clearance': 4, 'courtyards_overlap': 11}
