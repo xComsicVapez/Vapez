@@ -1,0 +1,22 @@
+(kicad_sch (version 20230121) (generator eeschema)
+  (uuid "46766be4-be0f-4a2f-aeff-dcab96edc795")
+  (paper "A4")
+  (title_block
+    (title "VapezCam — CM4")
+    (date "2026-12-09")
+    (rev "A")
+    (company "Vapez")
+    (comment 1 "Minimal CM4 Lite Cam3 + Tailscale SSH carrier")
+    (comment 2 "55.0 x 40.0 mm — outline = CM4")
+    (comment 3 "CM4IO library: Raspberry Pi design files / CC BY template lineage")
+  )
+  (lib_symbols)
+  (text "Module1 = ComputeModule4-CM4 (CM4IO lib)\nFootprint CM4IO:Raspberry-Pi-4-Compute-Module\nMating: 2x DF40C-100DS-0.4V(51)\nSKU: CM4 Lite WiFi >=2GB RAM\nWiFi_nDisable / BT_nDisable: leave open (enabled)\nSD_VDD_OVERRIDE: NC\nAntenna keepouts per CM4 datasheet — no copper flood\nUnused: HDMI PCIe ETH DSI HAT pins — NC"
+    (at 25.4 25.4 0)
+    (effects (font (size 1.5 1.5)) (justify left top))
+    (uuid "73c04f84-3f71-45b0-947f-f6b246a2af95")
+  )
+  (sheet_instances
+    (path "/" (page "1"))
+  )
+)

@@ -1,0 +1,38 @@
+{
+  "board": {
+    "design_settings": {
+      "defaults": {
+        "board_outline_line_width": 0.1,
+        "copper_line_width": 0.2,
+        "copper_text_size_h": 1.0,
+        "copper_text_size_v": 1.0
+      },
+      "diff_pair_dimensions": [
+        { "gap": 0.2, "via_gap": 0.25, "width": 0.2 }
+      ],
+      "rules": {
+        "min_clearance": 0.1,
+        "min_track_width": 0.1,
+        "min_via_diameter": 0.45,
+        "min_via_drill": 0.2
+      },
+      "track_widths": [ 0.1, 0.15, 0.2, 0.25, 0.3, 0.5 ],
+      "via_dimensions": [ { "diameter": 0.45, "drill": 0.2 } ]
+    }
+  },
+  "meta": {
+    "filename": "vapezcam.kicad_pro",
+    "version": 1
+  },
+  "sheets": [
+    ["vapezcam.kicad_sch", "Root"],
+    ["sheets/power.kicad_sch", "Power"],
+    ["sheets/cm4.kicad_sch", "CM4"],
+    ["sheets/camera.kicad_sch", "Camera"],
+    ["sheets/storage_usb.kicad_sch", "StorageUSB"]
+  ],
+  "text_variables": {
+    "BOARD_NAME": "VapezCam",
+    "BOARD_SIZE": "55x40mm"
+  }
+}

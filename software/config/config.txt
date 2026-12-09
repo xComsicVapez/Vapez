@@ -1,0 +1,21 @@
+# VapezCam boot config (Bookworm: place in /boot/firmware/config.txt fragments or merge)
+
+# Camera Module 3 on CAM1 (CM4 carrier)
+camera_auto_detect=1
+dtoverlay=imx708
+
+# USB gadget (dwc2) for serial console + rpiboot-friendly OTG
+dtoverlay=dwc2,dr_mode=peripheral
+
+# Power / thermals — prefer efficiency
+arm_boost=0
+# Optional undervolt if stability proven on your SKU:
+# over_voltage=-2
+# arm_freq=1500
+
+# Disable unused buses that waste idle power on a headless cam node
+dtoverlay=disable-bt
+# Keep WiFi for Tailscale; BT off saves a little energy
+
+# Act LED if wired
+dtparam=act_led_trigger=activity

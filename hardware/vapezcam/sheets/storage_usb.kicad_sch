@@ -1,0 +1,22 @@
+(kicad_sch (version 20230121) (generator eeschema)
+  (uuid "e807d212-c8bc-474e-9a82-dd64f50e1469")
+  (paper "A4")
+  (title_block
+    (title "VapezCam — Storage + USB")
+    (date "2026-12-09")
+    (rev "A")
+    (company "Vapez")
+    (comment 1 "Minimal CM4 Lite Cam3 + Tailscale SSH carrier")
+    (comment 2 "55.0 x 40.0 mm — outline = CM4")
+    (comment 3 "CM4IO library: Raspberry Pi design files / CC BY template lineage")
+  )
+  (lib_symbols)
+  (text "J3 microSD: CLK CMD DAT0-3 VDD=SD_3V3\nCM4: 57 CLK, 62 CMD, 63 DAT0, 67 DAT1, 69 DAT2, 61 DAT3\nUSB: J1 D+/D- -> ESD -> CM4 USB_OTG_DP/DM (104/103)\nSW1 BOOT: nRPIBOOT (93) to GND (momentary)\nNo UART header — commands via Tailscale SSH + USB gadget serial\ndtoverlay=dwc2 + g_serial / libcomposite (see /software)"
+    (at 25.4 25.4 0)
+    (effects (font (size 1.5 1.5)) (justify left top))
+    (uuid "0d4a5a19-7057-4390-bc17-11c9b1b64e6e")
+  )
+  (sheet_instances
+    (path "/" (page "1"))
+  )
+)

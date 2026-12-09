@@ -1,0 +1,22 @@
+(kicad_sch (version 20230121) (generator eeschema)
+  (uuid "3d148cd6-a58e-4af6-a52f-b9e38522044d")
+  (paper "A4")
+  (title_block
+    (title "VapezCam — Power")
+    (date "2026-12-09")
+    (rev "A")
+    (company "Vapez")
+    (comment 1 "Minimal CM4 Lite Cam3 + Tailscale SSH carrier")
+    (comment 2 "55.0 x 40.0 mm — outline = CM4")
+    (comment 3 "CM4IO library: Raspberry Pi design files / CC BY template lineage")
+  )
+  (lib_symbols)
+  (text "USB-C J1 VBUS -> F1 PTC 2.5A -> D1 TVS -> FB1 -> +5V_SYS\n+5V_SYS -> CM4 pins 77 79 81 83 85 87\nR_CC1 R_CC2 = 5.1k to GND (UFP sink)\nR_GE 10k: GLOBAL_EN (99) to +5V_SYS\nGPIO_VREF (78) tied to CM4_3V3 (84/86)\nC_BULK 220uF + 4x10uF on +5V_SYS near CM4\nFB2 + 10uF/0.1uF: CM4_3V3 -> CSI_3V3\nSD_3V3 = CM4_3V3 direct (SD always powered for boot)\nLED_PWR on PI_LED_nPWR via 1k"
+    (at 25.4 25.4 0)
+    (effects (font (size 1.5 1.5)) (justify left top))
+    (uuid "3dedfe96-74f6-4200-ad01-a418f7a62f90")
+  )
+  (sheet_instances
+    (path "/" (page "1"))
+  )
+)
