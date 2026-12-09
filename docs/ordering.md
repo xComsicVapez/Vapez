@@ -3,8 +3,9 @@
 ## 1. PCB (JLCPCB / PCBWay)
 
 - Upload Gerbers exported from `pcb/invisible-cam/` (KiCad → Fabrication Outputs).
-- 2-layer, **26 × 36 mm**, ENIG, 1.6 mm (or 0.8 mm).
-- Quantity: 5 is fine for first spin.
+- Upload `pcb/jlcpcb/InvisibleCam-A3-JLCPCB-Gerbers.zip` (see [jlcpcb-order.md](jlcpcb-order.md)).
+- 2-layer, **40 × 50 mm**, ENIG, 1.6 mm (or 0.8 mm).
+- Quantity: **5** for first spin.
 
 ## 2. Parts
 

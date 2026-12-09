@@ -1,32 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -6 40.0 50.0" width="720" height="980">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -6 54.0 64.0" width="720" height="900">
 <rect x="-6" y="-6" width="100%" height="100%" fill="#0f1115"/>
-<rect x="0" y="0" width="26.0" height="36.0" fill="#1a2332" stroke="#7dd3a7" stroke-width="0.15" />
-<rect x="0.5" y="0.4" width="25" height="3.2" fill="#243044" stroke="#e8b86d" stroke-width="0.1" stroke-dasharray="0.4 0.3" />
-<text x="1" y="2.4" font-size="1.05" font-family="IBM Plex Mono, ui-monospace, monospace" fill="#e8b86d">ANTENNA KEEPOUT (no copper)</text>
-<rect x="1.5" y="4.0" width="15.4" height="20.5" fill="#2a3548" stroke="#9ecbff" stroke-width="0.12" />
-<text x="2.2" y="6.0" font-size="1.15" font-family="IBM Plex Mono, ui-monospace, monospace" fill="#9ecbff">U1 ESP32-S3-MINI-1</text>
-<text x="2.2" y="7.4" font-size="1.0" font-family="IBM Plex Mono, ui-monospace, monospace" fill="#8b9bb4">N8R8 / N16R8</text>
-<text x="2.2" y="22.5" font-size="1.0" font-family="IBM Plex Mono, ui-monospace, monospace" fill="#8b9bb4">antenna → top edge</text>
-<rect x="0.8" y="3.6" width="12.5" height="1.2" fill="#3a4559" stroke="#f0a6ca" stroke-width="0.12" />
-<text x="1.0" y="4.5" font-size="0.95" font-family="IBM Plex Mono, ui-monospace, monospace" fill="#f0a6ca">J2 24P FPC → OV3660</text>
-<rect x="17.8" y="8.0" width="7.4" height="15.0" fill="#334155" stroke="#fbbf24" stroke-width="0.12" />
-<text x="18.2" y="10.0" font-size="1.1" font-family="IBM Plex Mono, ui-monospace, monospace" fill="#fbbf24">J3</text>
-<text x="18.2" y="11.6" font-size="1.0" font-family="IBM Plex Mono, ui-monospace, monospace" fill="#fbbf24">microSD</text>
-<text x="18.2" y="13.0" font-size="0.9" font-family="IBM Plex Mono, ui-monospace, monospace" fill="#8b9bb4">push-push</text>
-<text x="18.2" y="20.5" font-size="0.9" font-family="IBM Plex Mono, ui-monospace, monospace" fill="#8b9bb4">SPI</text>
-<rect x="17.8" y="24.0" width="7.4" height="2.2" fill="#334155" stroke="#a3e635" stroke-width="0.1" />
-<text x="18.2" y="25.5" font-size="0.9" font-family="IBM Plex Mono, ui-monospace, monospace" fill="#a3e635">U2 3V3</text>
-<rect x="17.8" y="26.6" width="7.4" height="2.2" fill="#334155" stroke="#a3e635" stroke-width="0.1" />
-<text x="18.2" y="28.1" font-size="0.85" font-family="IBM Plex Mono, ui-monospace, monospace" fill="#a3e635">U3 2V8  U4 1V5</text>
-<rect x="7.5" y="33.2" width="11.0" height="2.6" fill="#3a4559" stroke="#c5d0e0" stroke-width="0.12" />
-<text x="9.2" y="34.9" font-size="1.1" font-family="IBM Plex Mono, ui-monospace, monospace" fill="#c5d0e0">J1 USB-C</text>
-<rect x="1.0" y="31.0" width="2.0" height="1.2" fill="#525e72" stroke="#c5d0e0" stroke-width="0.08" />
-<text x="1.1" y="31.9" font-size="0.7" font-family="IBM Plex Mono, ui-monospace, monospace" fill="#c5d0e0">BOOT</text>
-<rect x="3.5" y="31.0" width="2.0" height="1.2" fill="#525e72" stroke="#c5d0e0" stroke-width="0.08" />
-<text x="3.7" y="31.9" font-size="0.7" font-family="IBM Plex Mono, ui-monospace, monospace" fill="#c5d0e0">RST</text>
-<text x="0" y="-2.2" font-size="1.25" font-family="IBM Plex Mono, ui-monospace, monospace" fill="#e8eef7">INVISIBLE CAM  ·  26.0 × 36.0 mm  ·  Rev A2 + microSD</text>
-<text x="0" y="39.2" font-size="1.0" font-family="IBM Plex Mono, ui-monospace, monospace" fill="#8b9bb4">USB-C bank · OV3660 flex · SPI microSD · Arduino/PlatformIO</text>
-<text x="10.5" y="-0.7" font-size="1.0" font-family="IBM Plex Mono, ui-monospace, monospace" fill="#7dd3a7">26.0 mm</text>
-<text x="27.4" y="18.0" font-size="1.0" font-family="IBM Plex Mono, ui-monospace, monospace" fill="#7dd3a7" transform="rotate(90 27.4 18.0)">36.0 mm</text>
+<rect x="0" y="0" width="40.0" height="50.0" fill="#1a2332" stroke="#7dd3a7" stroke-width="0.15" />
+<rect x="0.5" y="0.4" width="27" height="4.5" fill="#243044" stroke="#e8b86d" stroke-width="0.1" stroke-dasharray="0.4 0.3" />
+<text x="1" y="2.8" font-size="1.2" font-family="IBM Plex Mono, ui-monospace, monospace" fill="#e8b86d">ANTENNA KEEPOUT</text>
+<rect x="6.3" y="7.5" width="15.4" height="20.5" fill="#2a3548" stroke="#9ecbff" stroke-width="0.12" />
+<text x="7" y="10" font-size="1.2" font-family="IBM Plex Mono, ui-monospace, monospace" fill="#9ecbff">U1 ESP32-S3-MINI-1</text>
+<rect x="7.5" y="30.5" width="13" height="3.2" fill="#3a4559" stroke="#f0a6ca" stroke-width="0.12" />
+<text x="8" y="32.5" font-size="1.1" font-family="IBM Plex Mono, ui-monospace, monospace" fill="#f0a6ca">J2 OV3660 FPC</text>
+<rect x="29" y="12" width="8" height="15" fill="#334155" stroke="#fbbf24" stroke-width="0.12" />
+<text x="29.5" y="15" font-size="1.1" font-family="IBM Plex Mono, ui-monospace, monospace" fill="#fbbf24">J3 microSD</text>
+<rect x="14.5" y="45.5" width="11" height="3.2" fill="#3a4559" stroke="#c5d0e0" stroke-width="0.12" />
+<text x="16" y="47.6" font-size="1.1" font-family="IBM Plex Mono, ui-monospace, monospace" fill="#c5d0e0">J1 USB-C</text>
+<rect x="28" y="34" width="8" height="8" fill="#334155" stroke="#a3e635" stroke-width="0.1" />
+<text x="28.5" y="38" font-size="1.1" font-family="IBM Plex Mono, ui-monospace, monospace" fill="#a3e635">LDOs</text>
+<text x="0" y="-2.2" font-size="1.3" font-family="IBM Plex Mono, ui-monospace, monospace" fill="#e8eef7">INVISIBLE CAM A3  ·  40 × 50 mm  ·  JLCPCB Gerber package</text>
+<text x="0" y="53.0" font-size="1.05" font-family="IBM Plex Mono, ui-monospace, monospace" fill="#8b9bb4">Upload pcb/jlcpcb/InvisibleCam-A3-JLCPCB-Gerbers.zip</text>
+<text x="17.0" y="-0.7" font-size="1.0" font-family="IBM Plex Mono, ui-monospace, monospace" fill="#7dd3a7">40.0 mm</text>
+<text x="41.4" y="25.0" font-size="1.0" font-family="IBM Plex Mono, ui-monospace, monospace" fill="#7dd3a7" transform="rotate(90 41.4 25.0)">50.0 mm</text>
 </svg>

@@ -1,0 +1,39 @@
+Invisible Cam A3 connectivity
+Board: 40.0x50.0 mm
+
++1V5: 4 pads
++2V8: 6 pads
++3V3: 12 pads
+BOOT: 3 pads
+CAM_HREF: 2 pads
+CAM_PCLK: 2 pads
+CAM_PWDN: 2 pads
+CAM_RESET: 2 pads
+CAM_SCL: 2 pads
+CAM_SDA: 2 pads
+CAM_VSYNC: 2 pads
+CAM_XCLK: 2 pads
+CAM_Y2: 2 pads
+CAM_Y3: 2 pads
+CAM_Y4: 2 pads
+CAM_Y5: 2 pads
+CAM_Y6: 2 pads
+CAM_Y7: 2 pads
+CAM_Y8: 2 pads
+CAM_Y9: 2 pads
+CC1: 2 pads
+CC2: 2 pads
+EN: 4 pads
+GND: 54 pads
+SD_CD: 3 pads
+SD_CS: 2 pads
+SD_MISO: 2 pads
+SD_MOSI: 2 pads
+SD_SCK: 2 pads
+USB_DN: 3 pads
+USB_DP: 3 pads
+VBUS: 5 pads
+VBUS_F: 5 pads
+
+Underconnected (<2 pads):
+  (none)

@@ -21,7 +21,9 @@ pcb/invisible-cam/*-backups/
 pcb/invisible-cam/gerber/
 pcb/invisible-cam/_autosave*
 pcb/invisible-cam/*.bak
+pcb/jlcpcb/gerbers/
 fp-info-cache
+firmware/include/secrets.h
 
 # OS / editors
 .DS_Store

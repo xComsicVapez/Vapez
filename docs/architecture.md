@@ -7,7 +7,7 @@ Different *guts*: your **OV3660**, a custom **ESP32-S3** board you program yours
 
 ```
 ┌──────────────┐  75 mm FPC   ┌──────────────────────────┐  USB-C   ┌────────────┐
-│ Lens puck    │──────────────│ Brain PCB ~26×36 mm      │─────────│ Power bank │
+│ Lens puck    │──────────────│ Brain PCB ~40×50 mm      │─────────│ Power bank │
 │ (~18 mm Ø)   │              │ ESP32-S3-MINI-1-N8R8     │         └────────────┘
 │ OV3660 glass │              │ microSD (SPI)            │
 └──────────────┘              │ Arduino / PlatformIO     │
@@ -111,5 +111,5 @@ USB: GPIO19 = D−, GPIO20 = D+.
 ## Invisible install
 
 1. Seat OV3660 glass in the 3D-printed puck (`mechanical/lens-puck.scad`)
-2. Hide the 26×36 mm brain + power bank
+2. Hide the 40×50 mm brain + power bank
 3. Flex through a small hole; only the puck shows

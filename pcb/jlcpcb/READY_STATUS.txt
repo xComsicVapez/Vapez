@@ -1,0 +1,5 @@
+READY_FOR_JLCPCB_ORDER=YES
+critical_underconnected=[]
+hard_drc_clearance_or_edge=0
+Firmware compiles separately (pio run).
+Physical camera bring-up still requires a fabricated board.
