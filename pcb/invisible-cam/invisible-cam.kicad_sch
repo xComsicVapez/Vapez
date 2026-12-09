@@ -1,0 +1,33 @@
+(kicad_sch
+  (version 20231120)
+  (generator "eeschema")
+  (generator_version "8.0")
+  (uuid "a1000001-0000-4000-8000-000000000001")
+  (paper "A4")
+  (title_block
+    (title "Invisible Cam")
+    (date "2026-12-09")
+    (rev "A1")
+    (company "xCosmicVapez")
+    (comment 1 "ESP32-S3-MINI-1 + OV3660 FPC + USB-C")
+    (comment 2 "Programmable like ESP32 — see pcb/netlist.md for full nets")
+  )
+
+  (text "INVISIBLE CAM — SCHEMATIC INDEX (Rev A1)\n\nU1  ESP32-S3-MINI-1-N8R8/N16R8\n    3V3, GND, EN, GPIO0(BOOT)\n    USB_D+ = GPIO20   USB_D- = GPIO19\n    Camera GPIOs: see table below\n\nU2  AP2112K-3.3     VBUS_F -> +3V3\nU3  2.8V LDO        +3V3 -> +2V8 (AVDD, DOVDD)\nU4  1.5V LDO        +3V3 -> +1V5 (DVDD)\n\nJ1  USB-C 16P       VBUS, GND, CC1/CC2 via 5.1k to GND, D+/D-\nJ2  FPC 24P 0.5mm bottom-contact -> OV3660 ribbon\nF1  PTC on VBUS\n\nCAMERA GPIO (ESP32-S3-EYE map)\n  XCLK=15 PCLK=13 VSYNC=6 HREF=7 SDA=4 SCL=5\n  Y2=11 Y3=9 Y4=8 Y5=10 Y6=12 Y7=18 Y8=17 Y9=16\n  RESET hard PU to 2V8   PWDN hard PD to GND\n\nOpen pcb/netlist.md + bom.csv when rebuilding symbols/footprints\nin KiCad 8. This sheet is the design contract for Rev A1."
+    (exclude_from_sim no)
+    (at 30 40 0)
+    (effects (font (size 1.6 1.6)) (justify left top))
+    (uuid "a1000001-0000-4000-8000-000000000010")
+  )
+
+  (text "Antenna keepout: 3mm copper-free under MINI antenna.\nBoard outline 22.0 x 30.0 mm. Flash via USB-C CDC."
+    (exclude_from_sim no)
+    (at 30 160 0)
+    (effects (font (size 1.4 1.4)) (justify left top))
+    (uuid "a1000001-0000-4000-8000-000000000011")
+  )
+
+  (sheet_instances
+    (path "/" (page "1"))
+  )
+)

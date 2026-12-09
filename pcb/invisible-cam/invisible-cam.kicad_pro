@@ -1,0 +1,36 @@
+{
+  "board": {
+    "design_settings": {
+      "defaults": {
+        "board_outline_line_width": 0.1,
+        "copper_line_width": 0.2,
+        "copper_text_size_h": 1.0,
+        "copper_text_size_v": 1.0,
+        "copper_text_thickness": 0.15,
+        "other_line_width": 0.15,
+        "silk_line_width": 0.12,
+        "silk_text_size_h": 0.8,
+        "silk_text_size_v": 0.8,
+        "silk_text_thickness": 0.12
+      },
+      "rules": {
+        "min_clearance": 0.15,
+        "min_track_width": 0.15,
+        "min_via_diameter": 0.45,
+        "min_through_hole_diameter": 0.3,
+        "solder_mask_clearance": 0.05
+      }
+    }
+  },
+  "meta": {
+    "filename": "invisible-cam.kicad_pro",
+    "version": 1
+  },
+  "sheets": [
+    ["invisible-cam.kicad_sch", "Root"]
+  ],
+  "text_variables": {
+    "BOARD_REV": "A1",
+    "BOARD_SIZE": "22x30mm"
+  }
+}

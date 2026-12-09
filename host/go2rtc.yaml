@@ -1,0 +1,8 @@
+# Optional: run go2rtc on your PC, then point OBS at its WebRTC/MSE URL.
+# https://github.com/AlexxIT/go2rtc
+
+streams:
+  invisible_cam: http://invisible-cam.local/stream
+
+api:
+  listen: ":1984"

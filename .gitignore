@@ -1,0 +1,32 @@
+# Secrets
+firmware/include/secrets.h
+esphome/secrets.yaml
+**/secrets.h
+**/secrets.yaml
+
+# PlatformIO
+firmware/.pio/
+firmware/.vscode/.browse.c_cpp.db*
+firmware/.vscode/c_cpp_properties.json
+firmware/.vscode/launch.json
+firmware/.vscode/ipch
+
+# ESPHome
+.esphome/
+esphome/.esphome/
+
+# KiCad
+pcb/invisible-cam/*.kicad_prl
+pcb/invisible-cam/*-backups/
+pcb/invisible-cam/gerber/
+pcb/invisible-cam/_autosave*
+pcb/invisible-cam/*.bak
+fp-info-cache
+
+# OS / editors
+.DS_Store
+*.swp
+.idea/
+.vscode/
+__pycache__/
+*.stl
