@@ -1,15 +1,19 @@
 /**
  * Invisible Cam — OV3660 MJPEG server for the custom ESP32-S3 PCB.
  * Flash over USB-C with PlatformIO / Arduino IDE like any ESP32-S3.
+ * microSD (SPI) for local snapshots / clip dumps.
  */
 
 #include <Arduino.h>
 #include <WiFi.h>
 #include <WebServer.h>
 #include <ESPmDNS.h>
+#include <SPI.h>
+#include <SD.h>
 #include <esp_camera.h>
 
 #include "camera_pins.h"
+#include "sd_pins.h"
 
 #if __has_include("secrets.h")
 #include "secrets.h"
@@ -22,17 +26,18 @@ static const char *STREAM_PASS = "";
 static const char *MDNS_HOSTNAME = "invisible-cam";
 #endif
 
-// stream | detail | smooth
 #ifndef CAM_PROFILE
 #define CAM_PROFILE "stream"
 #endif
 
 WebServer server(80);
+static bool sdReady = false;
+static uint32_t sdSaveIndex = 0;
 
 static framesize_t profileFrameSize() {
-  if (strcmp(CAM_PROFILE, "detail") == 0) return FRAMESIZE_UXGA;   // 1600x1200
-  if (strcmp(CAM_PROFILE, "smooth") == 0) return FRAMESIZE_HD;     // 1280x720
-  return FRAMESIZE_SXGA;                                          // 1280x1024
+  if (strcmp(CAM_PROFILE, "detail") == 0) return FRAMESIZE_UXGA;
+  if (strcmp(CAM_PROFILE, "smooth") == 0) return FRAMESIZE_HD;
+  return FRAMESIZE_SXGA;
 }
 
 static int profileJpegQuality() {
@@ -79,7 +84,6 @@ static bool initCamera() {
   if (!s) return false;
 
   Serial.printf("Sensor PID: 0x%02x\n", s->id.PID);
-  // OV3660 = 0x3660
   if (s->id.PID == 0x3660) {
     s->set_vflip(s, 1);
     s->set_hmirror(s, 0);
@@ -95,13 +99,40 @@ static bool initCamera() {
   return true;
 }
 
+static bool initSd() {
+  pinMode(SD_CD_GPIO, INPUT_PULLUP);
+  if (digitalRead(SD_CD_GPIO) == HIGH) {
+    Serial.println("SD: no card (CD high)");
+    return false;
+  }
+
+  SPI.begin(SD_SCK_GPIO, SD_MISO_GPIO, SD_MOSI_GPIO, SD_CS_GPIO);
+  if (!SD.begin(SD_CS_GPIO, SPI, 20000000)) {
+    Serial.println("SD: mount failed");
+    return false;
+  }
+
+  uint8_t cardType = SD.cardType();
+  if (cardType == CARD_NONE) {
+    Serial.println("SD: card type none");
+    return false;
+  }
+
+  Serial.printf("SD: OK type=%u size=%llu MB\n", cardType,
+                SD.cardSize() / (1024ULL * 1024ULL));
+
+  if (!SD.exists("/clips")) {
+    SD.mkdir("/clips");
+  }
+  return true;
+}
+
 static bool authed() {
   if (STREAM_USER[0] == '\0') return true;
   return server.authenticate(STREAM_USER, STREAM_PASS);
 }
 
 static void handleRoot() {
-  String ip = WiFi.localIP().toString();
   String html = F(
       "<!doctype html><html><head><meta charset=utf-8>"
       "<meta name=viewport content=\"width=device-width,initial-scale=1\">"
@@ -112,13 +143,18 @@ static void handleRoot() {
       "h1{font-size:1.25rem;font-weight:600;margin:0 0 .5rem}"
       "p{color:#8b9bb4;margin:0 0 1rem}"
       "img{width:100%;background:#000;border:1px solid #243044}"
-      "a{color:#7dd3a7}"
+      "a{color:#7dd3a7;margin-right:1rem}"
       "</style></head><body><main>"
       "<h1>Invisible Cam</h1>"
-      "<p>OV3660 on custom ESP32-S3 · profile ");
+      "<p>OV3660 · ESP32-S3 · profile ");
   html += CAM_PROFILE;
-  html += F(" · <a href=/capture>snapshot</a></p>"
-            "<img src=/stream alt=stream>"
+  html += sdReady ? " · SD ready" : " · SD empty/missing";
+  html += F("</p><p>"
+            "<a href=/capture>snapshot</a>"
+            "<a href=/sd/save>save to SD</a>"
+            "<a href=/sd/list>list SD</a>"
+            "<a href=/status>status</a>"
+            "</p><img src=/stream alt=stream>"
             "</main></body></html>");
   server.send(200, "text/html", html);
 }
@@ -159,9 +195,75 @@ static void handleStream() {
     client.write(fb->buf, fb->len);
     client.print("\r\n");
     esp_camera_fb_return(fb);
-    // yield to Wi-Fi stack
     delay(1);
   }
+}
+
+static bool writeFrameToSd(camera_fb_t *fb, String *outPath) {
+  if (!sdReady || !fb) return false;
+  char path[48];
+  snprintf(path, sizeof(path), "/clips/IMG_%05lu.jpg",
+           (unsigned long)(sdSaveIndex++));
+  File f = SD.open(path, FILE_WRITE);
+  if (!f) return false;
+  size_t written = f.write(fb->buf, fb->len);
+  f.close();
+  if (outPath) *outPath = path;
+  return written == fb->len;
+}
+
+static void handleSdSave() {
+  if (!authed()) return server.requestAuthentication();
+  if (!sdReady) {
+    server.send(503, "text/plain", "SD not mounted");
+    return;
+  }
+  camera_fb_t *fb = esp_camera_fb_get();
+  if (!fb) {
+    server.send(503, "text/plain", "capture failed");
+    return;
+  }
+  String path;
+  bool ok = writeFrameToSd(fb, &path);
+  esp_camera_fb_return(fb);
+  if (!ok) {
+    server.send(500, "text/plain", "SD write failed");
+    return;
+  }
+  server.send(200, "application/json",
+              String("{\"ok\":true,\"path\":\"") + path + "\"}");
+}
+
+static void handleSdList() {
+  if (!authed()) return server.requestAuthentication();
+  if (!sdReady) {
+    server.send(503, "text/plain", "SD not mounted");
+    return;
+  }
+  File dir = SD.open("/clips");
+  if (!dir || !dir.isDirectory()) {
+    server.send(200, "application/json", "{\"files\":[]}");
+    return;
+  }
+  String json = "{\"files\":[";
+  bool first = true;
+  File entry = dir.openNextFile();
+  while (entry) {
+    if (!entry.isDirectory()) {
+      if (!first) json += ",";
+      first = false;
+      json += "{\"name\":\"";
+      json += entry.name();
+      json += "\",\"size\":";
+      json += String((uint32_t)entry.size());
+      json += "}";
+    }
+    entry.close();
+    entry = dir.openNextFile();
+  }
+  dir.close();
+  json += "]}";
+  server.send(200, "application/json", json);
 }
 
 static void handleStatus() {
@@ -172,7 +274,13 @@ static void handleStatus() {
   json += "\"profile\":\"" + String(CAM_PROFILE) + "\",";
   json += "\"pid\":\"0x" + String(s ? s->id.PID : 0, HEX) + "\",";
   json += "\"heap\":" + String(ESP.getFreeHeap()) + ",";
-  json += "\"psram\":" + String(ESP.getFreePsram());
+  json += "\"psram\":" + String(ESP.getFreePsram()) + ",";
+  json += "\"sd\":" + String(sdReady ? "true" : "false");
+  if (sdReady) {
+    json += ",\"sd_mb\":" + String((uint32_t)(SD.cardSize() / (1024ULL * 1024ULL)));
+    json += ",\"sd_used_mb\":" +
+            String((uint32_t)(SD.usedBytes() / (1024ULL * 1024ULL)));
+  }
   json += "}";
   server.send(200, "application/json", json);
 }
@@ -205,6 +313,8 @@ void setup() {
     while (true) delay(1000);
   }
 
+  sdReady = initSd();
+
   connectWifi();
 
   if (MDNS.begin(MDNS_HOSTNAME)) {
@@ -215,6 +325,8 @@ void setup() {
   server.on("/", HTTP_GET, handleRoot);
   server.on("/stream", HTTP_GET, handleStream);
   server.on("/capture", HTTP_GET, handleCapture);
+  server.on("/sd/save", HTTP_GET, handleSdSave);
+  server.on("/sd/list", HTTP_GET, handleSdList);
   server.on("/status", HTTP_GET, handleStatus);
   server.begin();
   Serial.println("HTTP server on :80");

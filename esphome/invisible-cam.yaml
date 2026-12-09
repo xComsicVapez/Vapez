@@ -67,6 +67,9 @@ esp32_camera_web_server:
   - port: 8081
     mode: snapshot
 
+# microSD is on SPI (GPIO14/21/47/42, CD=41). Use firmware/ for /sd/save + /sd/list.
+# ESPHome has no first-class SPI SD writer yet — keep Tailscale+stream here.
+
 sensor:
   - platform: wifi_signal
     name: Cam WiFi RSSI

@@ -2,10 +2,11 @@
 
 ## Electronics
 
-1. Reflow / hand-solder LDOs, passives, USB-C, FPC connector first.
+1. Reflow / hand-solder LDOs, passives, USB-C, FPC, and **microSD** connector first.
 2. Place ESP32-S3-MINI with **antenna toward the keepout edge** (top of the floorplan).
 3. Inspect USB CC resistors (both 5.1 kΩ to GND) — without them many banks won’t supply 5 V.
 4. Continuity: `VBUS`↛`GND`, `3V3`≈3.3 V with USB connected (before seating camera).
+5. Insert a FAT32 microSD before first boot if you want `/sd/save` to work.
 
 ## Camera flex
 

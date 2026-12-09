@@ -6,15 +6,16 @@ Same *look* as those fingertip “button” Wi‑Fi cams: a tiny visible lens.
 Different *guts*: your **OV3660**, a custom **ESP32-S3** board you program yourself, and **Tailscale**.
 
 ```
-┌──────────────┐  75 mm FPC   ┌─────────────────────────┐  USB-C   ┌────────────┐
-│ Lens puck    │──────────────│ Brain PCB ~22×30 mm     │─────────│ Power bank │
-│ (~18 mm Ø)   │              │ ESP32-S3-MINI-1-N8R8    │         └────────────┘
-│ OV3660 glass │              │ Arduino / PlatformIO    │
-└──────────────┘              │ MJPEG + Tailscale       │
-      ↑ hide board            └───────────┬─────────────┘
-      only puck shows                     │ Wi-Fi / Tailscale
-                                          ▼
-                                   OBS → Discord cam
+┌──────────────┐  75 mm FPC   ┌──────────────────────────┐  USB-C   ┌────────────┐
+│ Lens puck    │──────────────│ Brain PCB ~26×36 mm      │─────────│ Power bank │
+│ (~18 mm Ø)   │              │ ESP32-S3-MINI-1-N8R8     │         └────────────┘
+│ OV3660 glass │              │ microSD (SPI)            │
+└──────────────┘              │ Arduino / PlatformIO     │
+      ↑ hide board            │ MJPEG + Tailscale        │
+      only puck shows         └────────────┬─────────────┘
+                                           │ Wi-Fi / Tailscale
+                                           ▼
+                                    OBS → Discord cam
 ```
 
 Those $25 AliExpress pucks are closed chips + vendor apps. You cannot flash them or run Tailscale. This design keeps the small visible part and gives you a real ESP32-class coding workflow.
@@ -44,6 +45,19 @@ Flash over the board’s USB-C (native USB on the S3). No ESP32-CAM motherboard.
 | You write firmware | no | yes | yes (Arduino-style) |
 | Tailscale | no | painful on classic ESP32 | ESPHome / MicroLink |
 | Power | tiny cell / USB | USB on MB | USB-C power bank |
+| Local storage | often tiny eMMC/TF | microSD on CAM | microSD on this PCB |
+
+## microSD (SPI)
+
+| Signal | GPIO | Notes |
+| --- | ---: | --- |
+| SCK | 14 | avoid OPI pins 33–37 |
+| MOSI | 21 | |
+| MISO | 47 | |
+| CS | 42 | |
+| CD | 41 | active low, 10 kΩ PU |
+
+Firmware: `GET /sd/save` writes `/clips/IMG_#####.jpg`, `GET /sd/list` lists files. Format cards FAT32.
 
 ## Camera connector
 
@@ -97,5 +111,5 @@ USB: GPIO19 = D−, GPIO20 = D+.
 ## Invisible install
 
 1. Seat OV3660 glass in the 3D-printed puck (`mechanical/lens-puck.scad`)
-2. Hide the 22×30 mm brain + power bank
+2. Hide the 26×36 mm brain + power bank
 3. Flex through a small hole; only the puck shows

@@ -12,7 +12,7 @@
     (date "2026-12-09")
     (rev "A1")
     (company "xCosmicVapez")
-    (comment 1 "22x30mm ESP32-S3-MINI + OV3660 FPC + USB-C")
+    (comment 1 "26x36mm ESP32-S3-MINI + OV3660 FPC + USB-C + microSD")
   )
   (layers
     (0 "F.Cu" signal)
@@ -78,10 +78,10 @@
     )
   )
 
-  ; Board outline 22 x 30 mm (origin top-left style in mm)
+  ; Board outline 26 x 36 mm (origin top-left style in mm)
   (gr_rect
     (start 50 50)
-    (end 72 80)
+    (end 76 86)
     (stroke (width 0.1) (type solid))
     (fill none)
     (layer "Edge.Cuts")
@@ -91,7 +91,7 @@
   ; Antenna keepout zone marker on comments
   (gr_rect
     (start 50.5 50.4)
-    (end 71.5 53.6)
+    (end 75.5 53.6)
     (stroke (width 0.1) (type dash))
     (fill none)
     (layer "Cmts.User")
@@ -122,18 +122,34 @@
 
   ; USB-C courtyard
   (gr_rect
-    (start 55.5 77.2)
-    (end 66.5 79.8)
+    (start 57.5 83.2)
+    (end 68.5 85.8)
     (stroke (width 0.12) (type solid))
     (fill none)
     (layer "F.CrtYd")
     (uuid "b1000001-0000-4000-8000-000000000020")
   )
   (gr_text "J1 USB-C"
-    (at 61 78.6 0)
+    (at 63 84.6 0)
     (layer "F.SilkS")
     (uuid "b1000001-0000-4000-8000-000000000021")
     (effects (font (size 0.8 0.8) (thickness 0.12)))
+  )
+
+  ; microSD courtyard (right edge)
+  (gr_rect
+    (start 67.8 58.0)
+    (end 75.2 73.0)
+    (stroke (width 0.12) (type solid))
+    (fill none)
+    (layer "F.CrtYd")
+    (uuid "b1000001-0000-4000-8000-000000000025")
+  )
+  (gr_text "J3 microSD"
+    (at 71.5 60.0 0)
+    (layer "F.SilkS")
+    (uuid "b1000001-0000-4000-8000-000000000026")
+    (effects (font (size 0.7 0.7) (thickness 0.1)))
   )
 
   ; FPC courtyard
@@ -173,34 +189,34 @@
   )
 
   (gr_text "BOOT"
-    (at 52 76.2 0)
+    (at 52 81.2 0)
     (layer "F.SilkS")
     (uuid "b1000001-0000-4000-8000-000000000050")
     (effects (font (size 0.6 0.6) (thickness 0.08)))
   )
   (gr_text "RST"
-    (at 54.5 76.2 0)
+    (at 54.5 81.2 0)
     (layer "F.SilkS")
     (uuid "b1000001-0000-4000-8000-000000000051")
     (effects (font (size 0.6 0.6) (thickness 0.08)))
   )
 
-  (gr_text "Invisible Cam A1  22x30mm"
-    (at 61 81.5 0)
+  (gr_text "Invisible Cam A2  26x36mm + SD"
+    (at 63 87.2 0)
     (layer "F.SilkS")
     (uuid "b1000001-0000-4000-8000-000000000060")
     (effects (font (size 0.9 0.9) (thickness 0.12)))
   )
 
   ; Dimension helpers on drawings
-  (gr_text "22.0 mm"
-    (at 61 49.2 0)
+  (gr_text "26.0 mm"
+    (at 63 49.2 0)
     (layer "Dwgs.User")
     (uuid "b1000001-0000-4000-8000-000000000070")
     (effects (font (size 1 1) (thickness 0.15)))
   )
-  (gr_text "30.0 mm"
-    (at 73.5 65 90)
+  (gr_text "36.0 mm"
+    (at 77.5 68 90)
     (layer "Dwgs.User")
     (uuid "b1000001-0000-4000-8000-000000000071")
     (effects (font (size 1 1) (thickness 0.15)))

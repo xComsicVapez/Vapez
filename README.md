@@ -8,8 +8,9 @@ Looks like those ultra-mini Wi‑Fi button cams. Unlike them, you own the firmwa
 
 | Visible | Hidden |
 | --- | --- |
-| ~18 mm lens puck (your OV3660 glass) | 22×30 mm PCB: ESP32-S3-MINI-1-N8R8 |
+| ~18 mm lens puck (your OV3660 glass) | 26×36 mm PCB: ESP32-S3-MINI-1-N8R8 |
 | | USB-C → power bank |
+| | microSD for local snapshots/clips |
 | | Wi‑Fi + Tailscale + MJPEG |
 
 The AliExpress ESP32-CAM board is **not** used. Only the OV3660 ribbon you ordered plugs into this PCB.

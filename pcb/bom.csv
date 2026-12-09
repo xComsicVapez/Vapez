@@ -1,10 +1,11 @@
 Designator,Qty,Manufacturer,MPN,Description,Package,LCSC (typical),Notes
 U1,1,Espressif,ESP32-S3-MINI-1-N8R8,Wi-Fi MCU module 8MB flash + 8MB PSRAM,SMD module,C2913202,N16R8 also fine
-U2,1,Diodes / Belling,AP2112K-3.3TRG1,3.3V 600mA LDO,SOT-23-5,C51118,Do not use <500mA LDO
+U2,1,Diodes / Belling,AP2112K-3.3TRG1,3.3V 600mA LDO,SOT-23-5,C51118,Cam+WiFi+SD spikes
 U3,1,Torex / domestic,XC6206P282MR,2.8V LDO for OV3660 AVDD/DOVDD,SOT-23,C5446,ME6211C28 OK
-U4,1,Torex / domestic,XC6206P152MR,1.5V LDO for OV3660 DVDD,SOT-23,C5445,1.2V LDO only if your flex docs require 1.2V
+U4,1,Torex / domestic,XC6206P152MR,1.5V LDO for OV3660 DVDD,SOT-23,C5445,1.2V only if flex requires it
 J1,1,Korean Hroparts / CUI,TYPE-C-31-M-12,USB-C receptacle 16P mid-mount,SMD,C165948,Power + USB2
 J2,1,Hirose / Chinese equiv,FH12-24S-0.5SH(55),24P 0.5mm bottom-contact FPC,SMD,C262991,Must be BOTTOM contact
+J3,1,Molex / Chinese equiv,Micro SD push-push,microSD card connector with CD,SMD,C91149,Push-push preferred
 F1,1,Bourns / SF,MF-PSMF050X-2,PTC fuse ~0.5A hold / 1A trip,1206,C70012,Or 1A hold if bank is clean
 RCC1,1,,5.1k 1%,CC1 pull-down,0402,C25905,USB-C sink
 RCC2,1,,5.1k 1%,CC2 pull-down,0402,C25905,
@@ -12,6 +13,10 @@ RBOOT,1,,10k,GPIO0 pull-up,0402,C25744,
 REN,1,,10k,EN pull-up,0402,C25744,
 RRST,1,,10k,CAM RESET pull-up to 2.8V,0402,C25744,
 RPWDN,1,,10k,CAM PWDN pull-down,0402,C25744,
+RCD,1,,10k,SD card-detect pull-up,0402,C25744,
+RCLK,1,,33,Optional SD CLK series,0402,C25111,EMI; can be 0R
+RCMD,1,,33,Optional SD MOSI series,0402,C25111,
+RDAT,1,,33,Optional SD MISO series,0402,C25111,
 CEN,1,,0.1uF 16V,EN debounce to GND,0402,C1525,
 C1,1,,10uF 16V,VBUS bulk,0805,C15850,
 C2,1,,0.1uF,VBUS HF,0402,C1525,
@@ -22,8 +27,10 @@ C6,1,,2.2uF 10V,2.8V bulk,0603,C23630,
 C7,1,,0.1uF,2.8V HF,0402,C1525,
 C8,1,,2.2uF 10V,1.5V bulk,0603,C23630,
 C9,1,,0.1uF,1.5V HF,0402,C1525,
+C10,1,,1uF 10V,SD VDD local,0402,C52923,
 SW1,1,,TS-1187A / pad pair,BOOT tactile or test pad,optional,C318884,Pads OK for size
 SW2,1,,TS-1187A / pad pair,RST tactile or test pad,optional,C318884,Pads OK for size
-PCB,1,JLCPCB,,22x30mm 2-layer ENIG,,,See pcb/README.md
+PCB,1,JLCPCB,,26x36mm 2-layer ENIG,,,See pcb/README.md
 CAM,1,PengLixin (owned),OV3660 3MP 68deg 75mm,Camera flex module you already ordered,24P FPC,,Do not order ESP32-CAM board again
+SDCARD,1,,microSD HC/XC FAT32,Local clip storage,,,Format FAT32; 8–64GB fine
 BANK,1,,USB power bank 5V 2A,External pack with USB-C cable,,,Not on PCB

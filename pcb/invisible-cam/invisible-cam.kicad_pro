@@ -30,7 +30,7 @@
     ["invisible-cam.kicad_sch", "Root"]
   ],
   "text_variables": {
-    "BOARD_REV": "A1",
-    "BOARD_SIZE": "22x30mm"
+    "BOARD_REV": "A2",
+    "BOARD_SIZE": "26x36mm"
   }
 }

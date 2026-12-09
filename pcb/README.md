@@ -1,12 +1,13 @@
 # Invisible Cam PCB
 
-Target outline: **22.0 × 30.0 mm**, 2-layer, 1.6 mm FR-4 (or 0.8 mm if you want it thinner).
+Target outline: **26.0 × 36.0 mm** (Rev A2), 2-layer, 1.6 mm FR-4 (or 0.8 mm if you want it thinner). Grew from 22×30 to fit a push-push microSD.
 
 ## What’s on the board
 
-- `U1` ESP32-S3-MINI-1-N8R8 (or N16R8) — antenna along the 22 mm edge
+- `U1` ESP32-S3-MINI-1-N8R8 (or N16R8) — antenna along the short top edge
 - `J1` USB-C 16-pin receptacle — power + native USB to the S3
 - `J2` 24-pin 0.5 mm bottom-contact FPC — your OV3660 ribbon
+- `J3` microSD push-push (SPI: CS42 / MOSI21 / SCK14 / MISO47 / CD41)
 - `U2` 3.3 V LDO (AP2112K-3.3)
 - `U3` 2.8 V LDO (XC6206P282 / ME6211C28 class)
 - `U4` 1.5 V LDO (XC6206P152 class)
@@ -14,10 +15,10 @@ Target outline: **22.0 × 30.0 mm**, 2-layer, 1.6 mm FR-4 (or 0.8 mm if you want
 
 No CH340. No ESP32-CAM footprint. Flash over USB-C.
 
-## Rev A1 status
+## Rev A2 status
 
-Board **outline, keepouts, courtyards, silk labels, netlist, and BOM** are in-repo.  
-Before you order Gerbers: open the KiCad 8 project, drop in official footprints (`ESP32-S3-MINI-1`, USB-C 16P, FH12-24S-0.5 bottom-contact, SOT-23 LDOs), wire from `netlist.md`, then DRC.
+Board **outline, keepouts, courtyards, silk labels, netlist, and BOM** are in-repo (includes microSD).  
+Before you order Gerbers: open the KiCad 8 project, drop in official footprints (`ESP32-S3-MINI-1`, USB-C 16P, FH12-24S-0.5 bottom-contact, microSD push-push, SOT-23 LDOs), wire from `netlist.md`, then DRC.
 
 ## Files
 
