@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""Web page that lists MediaMTX recordings with a download button for each one."""
+"""Web page that lists MediaMTX recordings with preview and download buttons for each one."""
 
 import argparse
 import html
 import os
 import re
-import shutil
 import time
 from datetime import datetime
 from http import HTTPStatus
@@ -48,7 +47,24 @@ PAGE = """<!doctype html>
   a.btn {{ background: #2f6fed; color: #fff; text-decoration: none; padding: 8px 16px;
           border-radius: 8px; font-weight: 600; font-size: .9rem; white-space: nowrap; }}
   a.btn:hover {{ background: #2559c4; }}
+  button.btn {{ background: #232a38; color: #e6e8ee; border: 1px solid #323a4b; padding: 7px 16px;
+               border-radius: 8px; font: inherit; font-weight: 600; font-size: .9rem; cursor: pointer; }}
+  button.btn:hover {{ background: #2c3446; }}
   .empty {{ color: #9aa3b2; padding: 40px 0; text-align: center; }}
+  dialog {{ width: min(960px, 94vw); padding: 0; border: 1px solid #2a3040; border-radius: 12px;
+           background: #12151b; color: #e6e8ee; }}
+  dialog::backdrop {{ background: rgba(0, 0, 0, .75); }}
+  .player-bar {{ display: flex; align-items: center; justify-content: space-between; gap: 12px;
+                padding: 12px 16px; }}
+  .player-title {{ font-weight: 600; }}
+  dialog video {{ display: block; width: 100%; max-height: 72vh; background: #000; }}
+  #player-close {{ background: none; border: 0; color: #9aa3b2; font-size: 1.6rem; line-height: 1;
+                  cursor: pointer; padding: 0 4px; }}
+  #player-close:hover {{ color: #fff; }}
+  @media (max-width: 560px) {{
+    li {{ flex-wrap: wrap; gap: 10px 16px; }}
+    .info {{ flex-basis: calc(100% - 110px); }}
+  }}
 </style>
 </head>
 <body>
@@ -62,9 +78,49 @@ PAGE = """<!doctype html>
   </header>
   {body}
 </main>
+<dialog id="player">
+  <div class="player-bar">
+    <span class="player-title" id="player-title"></span>
+    <button id="player-close" aria-label="Close">&times;</button>
+  </div>
+  <video id="player-video" controls playsinline preload="metadata"></video>
+  <div class="player-bar">
+    <span class="meta">Drag the timeline to skip through the recording.</span>
+    <a class="btn" id="player-download" download>Download</a>
+  </div>
+</dialog>
+<script>{script}</script>
 </body>
 </html>
 """
+
+SCRIPT = """
+const player = document.getElementById("player");
+const video = document.getElementById("player-video");
+
+document.querySelectorAll("button[data-preview]").forEach((button) => {
+  button.addEventListener("click", () => {
+    document.getElementById("player-title").textContent = button.dataset.title;
+    document.getElementById("player-download").href = button.dataset.download;
+    video.src = button.dataset.preview;
+    player.showModal();
+    video.play().catch(() => {});
+  });
+});
+
+document.getElementById("player-close").addEventListener("click", () => player.close());
+player.addEventListener("click", (event) => {
+  if (event.target === player) player.close();
+});
+// Stop streaming from the Pi as soon as the player is closed.
+player.addEventListener("close", () => {
+  video.pause();
+  video.removeAttribute("src");
+  video.load();
+});
+"""
+
+RANGE_RE = re.compile(r"^bytes=(\d*)-(\d*)$")
 
 
 def human_size(num_bytes):
@@ -72,6 +128,12 @@ def human_size(num_bytes):
         if num_bytes < 1024 or unit == "GB":
             return f"{num_bytes:.0f} {unit}" if unit == "B" else f"{num_bytes:.1f} {unit}"
         num_bytes /= 1024
+
+
+def human_duration(seconds):
+    if seconds < 60:
+        return f"{seconds:.0f} sec"
+    return f"{seconds / 60:.0f} min"
 
 
 def recording_start(name, mtime):
@@ -93,7 +155,7 @@ def list_recordings(directory):
             "name": entry.name,
             "start": start,
             "size": stat.st_size,
-            "minutes": max(0, (stat.st_mtime - start.timestamp()) / 60),
+            "seconds": max(0, stat.st_mtime - start.timestamp()),
             "recording": now - stat.st_mtime < RECORDING_GRACE_SECONDS,
         })
     recordings.sort(key=lambda r: r["start"], reverse=True)
@@ -117,17 +179,42 @@ def render_page(recordings, live_url):
                 sections.append(f"<h2>{html.escape(day)}</h2><ul>")
                 current_day = day
             badge = '<span class="badge">Recording now</span>' if rec["recording"] else ""
+            start_time = rec["start"].strftime("%I:%M:%S %p").lstrip("0")
+            title = f'{rec["start"].strftime("%a %b %d")}, {start_time}'
+            name = quote(rec["name"])
             sections.append(
                 "<li>"
-                f'<span class="time">{rec["start"].strftime("%I:%M:%S %p").lstrip("0")}</span>'
-                f'<span class="info">{rec["minutes"]:.0f} min &middot; {human_size(rec["size"])}</span>'
+                f'<span class="time">{start_time}</span>'
+                f'<span class="info">{human_duration(rec["seconds"])} &middot; {human_size(rec["size"])}</span>'
                 f"{badge}"
-                f'<a class="btn" href="/download/{quote(rec["name"])}" download>Download</a>'
+                f'<button class="btn" type="button" data-preview="/video/{name}" '
+                f'data-download="/download/{name}" data-title="{html.escape(title)}">Preview</button>'
+                f'<a class="btn" href="/download/{name}" download>Download</a>'
                 "</li>"
             )
         sections.append("</ul>")
         body = "\n".join(sections)
-    return PAGE.format(summary=html.escape(summary), live_url=html.escape(live_url), body=body)
+    return PAGE.format(summary=html.escape(summary), live_url=html.escape(live_url), body=body,
+                       script=SCRIPT)
+
+
+def parse_range(header, size):
+    """Returns (start, end) inclusive for a single "bytes=" range, or None if it can't be served."""
+    match = RANGE_RE.match(header.strip())
+    if not match or size == 0:
+        return None
+    first, last = match.groups()
+    if first:
+        start = int(first)
+        end = min(int(last), size - 1) if last else size - 1
+    elif last:
+        start = max(size - int(last), 0)
+        end = size - 1
+    else:
+        return None
+    if start > end or start >= size:
+        return None
+    return start, end
 
 
 def make_handler(directory, live_url):
@@ -139,7 +226,9 @@ def make_handler(directory, live_url):
             if path == "/":
                 self.send_page()
             elif path.startswith("/download/"):
-                self.send_recording(unquote(path[len("/download/"):]))
+                self.send_recording(unquote(path[len("/download/"):]), attachment=True)
+            elif path.startswith("/video/"):
+                self.send_recording(unquote(path[len("/video/"):]), attachment=False)
             else:
                 self.send_error(HTTPStatus.NOT_FOUND)
 
@@ -152,7 +241,7 @@ def make_handler(directory, live_url):
             self.end_headers()
             self.wfile.write(content)
 
-        def send_recording(self, name):
+        def send_recording(self, name, attachment):
             # Only serve plain .mp4 file names that exist directly in the recordings folder.
             if name != os.path.basename(name) or not name.endswith(".mp4"):
                 self.send_error(HTTPStatus.NOT_FOUND)
@@ -165,13 +254,36 @@ def make_handler(directory, live_url):
                 return
             with f:
                 size = os.fstat(f.fileno()).st_size
-                self.send_response(HTTPStatus.OK)
+                start, end = 0, size - 1
+                range_header = self.headers.get("Range")
+                if range_header:
+                    byte_range = parse_range(range_header, size)
+                    if byte_range is None:
+                        self.send_response(HTTPStatus.REQUESTED_RANGE_NOT_SATISFIABLE)
+                        self.send_header("Content-Range", f"bytes */{size}")
+                        self.send_header("Content-Length", "0")
+                        self.end_headers()
+                        return
+                    start, end = byte_range
+                    self.send_response(HTTPStatus.PARTIAL_CONTENT)
+                    self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+                else:
+                    self.send_response(HTTPStatus.OK)
+                length = end - start + 1 if size else 0
                 self.send_header("Content-Type", "video/mp4")
-                self.send_header("Content-Length", str(size))
-                self.send_header("Content-Disposition", f'attachment; filename="{name}"')
+                self.send_header("Content-Length", str(length))
+                self.send_header("Accept-Ranges", "bytes")
+                disposition = "attachment" if attachment else "inline"
+                self.send_header("Content-Disposition", f'{disposition}; filename="{name}"')
                 self.end_headers()
+                f.seek(start)
                 try:
-                    shutil.copyfileobj(f, self.wfile, 1024 * 1024)
+                    while length > 0:
+                        chunk = f.read(min(1024 * 1024, length))
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+                        length -= len(chunk)
                 except (BrokenPipeError, ConnectionResetError):
                     pass
 
