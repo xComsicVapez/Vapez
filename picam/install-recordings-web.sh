@@ -20,6 +20,7 @@ if [[ -z "$TS_IP" ]]; then
 fi
 
 curl -fsSL "${BASE_URL}/recordings_web.py" -o /usr/local/bin/recordings_web.py
+curl -fsSL "${BASE_URL}/fmp4_index.py" -o /usr/local/bin/fmp4_index.py
 chmod 755 /usr/local/bin/recordings_web.py
 
 cat >/etc/systemd/system/recordings-web.service <<EOF

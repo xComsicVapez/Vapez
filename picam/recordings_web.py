@@ -5,11 +5,14 @@ import argparse
 import html
 import os
 import re
+import struct
 import time
 from datetime import datetime
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import quote, unquote, urlparse
+
+import fmp4_index
 
 # MediaMTX names segments like 2026-12-14_07-39-46-017595.mp4 (optionally with a %z suffix).
 NAME_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})")
@@ -217,6 +220,38 @@ def parse_range(header, size):
     return start, end
 
 
+def read_file(f, start, end, chunk_size=1024 * 1024):
+    f.seek(start)
+    remaining = end - start + 1
+    while remaining > 0:
+        chunk = f.read(min(chunk_size, remaining))
+        if not chunk:
+            return
+        yield chunk
+        remaining -= len(chunk)
+
+
+_index_cache = {}
+
+
+def preview_index(path, stat):
+    """Segment index to splice into a finished recording for fast previews, or None to serve it as is."""
+    if time.time() - stat.st_mtime < RECORDING_GRACE_SECONDS:
+        return None
+    key = (stat.st_mtime_ns, stat.st_size)
+    cached = _index_cache.get(path)
+    if cached and cached[0] == key:
+        return cached[1]
+    try:
+        index = fmp4_index.build_index(path)
+    except (OSError, struct.error):
+        index = None
+    if len(_index_cache) >= 128:
+        _index_cache.clear()
+    _index_cache[path] = (key, index)
+    return index
+
+
 def make_handler(directory, live_url):
     class Handler(BaseHTTPRequestHandler):
         server_version = "PicamRecordings/1.0"
@@ -253,7 +288,9 @@ def make_handler(directory, live_url):
                 self.send_error(HTTPStatus.NOT_FOUND)
                 return
             with f:
-                size = os.fstat(f.fileno()).st_size
+                stat = os.fstat(f.fileno())
+                index = None if attachment else preview_index(file_path, stat)
+                size = index.virtual_size if index else stat.st_size
                 start, end = 0, size - 1
                 range_header = self.headers.get("Range")
                 if range_header:
@@ -276,14 +313,12 @@ def make_handler(directory, live_url):
                 disposition = "attachment" if attachment else "inline"
                 self.send_header("Content-Disposition", f'{disposition}; filename="{name}"')
                 self.end_headers()
-                f.seek(start)
+                if not length:
+                    return
+                chunks = index.read(f, start, end) if index else read_file(f, start, end)
                 try:
-                    while length > 0:
-                        chunk = f.read(min(1024 * 1024, length))
-                        if not chunk:
-                            break
+                    for chunk in chunks:
                         self.wfile.write(chunk)
-                        length -= len(chunk)
                 except (BrokenPipeError, ConnectionResetError):
                     pass
 
