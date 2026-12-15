@@ -1,3 +1,4 @@
+import json
 import os
 import shutil
 import subprocess
@@ -8,6 +9,8 @@ import unittest
 import motion_cleanup
 
 GRAY_NOISE = "color=c=0x606060:s=1280x720:r=25,noise=alls=10:allf=t"
+TEXTURE = ("nullsrc=s=640x360:r=25,geq=lum='65+90*X/W+10*sin(Y/9)':cb=128:cr=128,"
+           "noise=alls=10:allf=t")
 
 
 def make_video(path, filters, seconds=12):
@@ -29,40 +32,81 @@ class MotionCleanupTest(unittest.TestCase):
         cls.still = os.path.join(cls.src, "still.mp4")
         cls.brightening = os.path.join(cls.src, "brightening.mp4")
         cls.moving = os.path.join(cls.src, "moving.mp4")
+        cls.exposure = os.path.join(cls.src, "exposure.mp4")
+        cls.lamp = os.path.join(cls.src, "lamp.mp4")
+        cls.corner = os.path.join(cls.src, "corner.mp4")
         make_video(cls.still, GRAY_NOISE)
         make_video(cls.brightening, GRAY_NOISE + ",eq=brightness=0.025*t:eval=frame")
         make_video(cls.moving, GRAY_NOISE + "[bg];color=c=white:s=110x160:r=25[box];"
                                "[bg][box]overlay=x='mod(t*150,1100)':y=300")
+        # Auto exposure adjusting over two seconds: on a textured scene bright and dark areas
+        # change by different amounts, which a brightness offset alone can't cancel.
+        make_video(cls.exposure, TEXTURE + ",eq=contrast='1+0.4*clip(t-4,0,2)':"
+                                 "brightness='0.04*clip(t-4,0,2)':eval=frame")
+        # A lamp on the left switches on between two keyframes and stays on.
+        make_video(cls.lamp, GRAY_NOISE + "[bg];color=c=0x9a9a9a:s=640x720:r=25[lamp];"
+                             "[bg][lamp]overlay=x=0:y=0:enable='gte(t,5.5)'")
+        # Something moving only in the right quarter, e.g. curtains.
+        make_video(cls.corner, GRAY_NOISE + "[bg];color=c=white:s=110x160:r=25[box];"
+                               "[bg][box]overlay=x='1000+mod(t*90,150)':y='200+mod(t*70,200)'")
 
     @classmethod
     def tearDownClass(cls):
         shutil.rmtree(cls.src)
 
-    def analyze(self, path):
-        return motion_cleanup.analyze(path, pixel_threshold=20, area_threshold=0.005, full=True)
+    def analyze(self, path, **kwargs):
+        return motion_cleanup.analyze(path, pixel_threshold=20, area_threshold=0.005, full=True, **kwargs)
 
     def test_still_scene_with_sensor_noise_has_no_motion(self):
-        has_motion, frames, peak = self.analyze(self.still)
-        self.assertFalse(has_motion)
-        self.assertGreaterEqual(frames, 10)
-        self.assertLess(peak, 0.005)
+        result = self.analyze(self.still)
+        self.assertFalse(result.has_motion)
+        self.assertGreaterEqual(result.frames, 10)
+        self.assertLess(result.peak, 0.005)
 
     def test_overall_brightness_change_is_not_motion(self):
-        has_motion, _, _ = self.analyze(self.brightening)
-        self.assertFalse(has_motion)
+        self.assertFalse(self.analyze(self.brightening).has_motion)
+
+    def test_exposure_change_on_textured_scene_is_not_motion(self):
+        result = self.analyze(self.exposure)
+        self.assertFalse(result.has_motion)
+        self.assertEqual(result.motion_seconds, [])
+
+    def test_light_switching_on_once_is_not_motion(self):
+        result = self.analyze(self.lamp)
+        self.assertEqual(result.motion_seconds, [6])
+        self.assertFalse(result.has_motion)
 
     def test_moving_object_is_motion(self):
-        has_motion, _, peak = self.analyze(self.moving)
-        self.assertTrue(has_motion)
-        self.assertGreater(peak, 0.02)
+        result = self.analyze(self.moving)
+        self.assertTrue(result.has_motion)
+        self.assertGreater(result.peak, 0.02)
+        self.assertGreaterEqual(len(result.motion_seconds), 10)
+
+    def test_ignore_zone(self):
+        self.assertTrue(self.analyze(self.corner).has_motion)
+        self.assertFalse(self.analyze(self.corner, zones=[(0.75, 0, 0.25, 1)]).has_motion)
+        self.assertTrue(self.analyze(self.moving, zones=[(0.75, 0, 0.25, 1)]).has_motion)
+
+    def test_scattered_pixel_noise_is_ignored(self):
+        w, h = motion_cleanup.DEFAULT_WIDTH, motion_cleanup.DEFAULT_HEIGHT
+        prev = bytes([100]) * (w * h)
+        speckle = bytearray(prev)
+        for i in range(0, w * h, 37):
+            speckle[i] = 200
+        self.assertEqual(motion_cleanup.changed_fraction(prev, bytes(speckle), 20), 0.0)
+
+        blob = bytearray(prev)
+        for row in range(10, 16):
+            blob[row * w + 30:row * w + 36] = bytes([200]) * 6
+        self.assertAlmostEqual(motion_cleanup.changed_fraction(prev, bytes(blob), 20), 36 / (w * h))
 
     def test_unreadable_file_is_not_judged(self):
         broken = os.path.join(self.src, "broken.mp4")
         with open(broken, "wb") as f:
             f.write(b"\x00" * 754)
-        has_motion, frames, _ = self.analyze(broken)
-        self.assertIsNone(has_motion)
-        self.assertEqual(frames, 0)
+        result = self.analyze(broken)
+        self.assertIsNone(result.has_motion)
+        self.assertEqual(result.frames, 0)
 
     def test_process_directory(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -93,6 +137,19 @@ class MotionCleanupTest(unittest.TestCase):
 
             # The kept file is remembered and not decoded again.
             self.assertEqual(motion_cleanup.process_directory(rec, state, 20, 0.005, 60, dry_run=False), (0, 0))
+
+            # Different settings, or a newer detector version, check kept files again.
+            self.assertEqual(
+                motion_cleanup.process_directory(rec, state, 20, 0.005, 60, dry_run=False, min_motion_seconds=3),
+                (0, 1))
+            with open(state) as f:
+                saved = json.load(f)
+            saved["2026-12-14_07-10-00-000000.mp4"]["settings"][0] = 1
+            with open(state, "w") as f:
+                json.dump(saved, f)
+            self.assertEqual(
+                motion_cleanup.process_directory(rec, state, 20, 0.005, 60, dry_run=False, min_motion_seconds=3),
+                (0, 1))
 
     def test_recently_written_files_are_skipped(self):
         with tempfile.TemporaryDirectory() as rec:
