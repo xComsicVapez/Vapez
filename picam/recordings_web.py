@@ -10,7 +10,7 @@ import time
 from datetime import datetime
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import quote, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 import fmp4_index
 
@@ -105,7 +105,8 @@ document.querySelectorAll("button[data-preview]").forEach((button) => {
   button.addEventListener("click", () => {
     document.getElementById("player-title").textContent = button.dataset.title;
     document.getElementById("player-download").href = button.dataset.download;
-    video.src = button.dataset.preview;
+    // A recording still being written grows every second; the token pins one snapshot of it.
+    video.src = button.dataset.preview + "?snapshot=" + Date.now();
     player.showModal();
     video.play().catch(() => {});
   });
@@ -232,12 +233,29 @@ def read_file(f, start, end, chunk_size=1024 * 1024):
 
 
 _index_cache = {}
+_snapshot_cache = {}
 
 
-def preview_index(path, stat):
-    """Segment index to splice into a finished recording for fast previews, or None to serve it as is."""
+def preview_index(path, stat, snapshot=None):
+    """Segment index to splice into a recording for fast previews, or None to serve it as is.
+
+    A recording that is still being written is indexed up to its last complete fragment. Its
+    size changes every second, so every request carrying the same snapshot token (one per
+    preview opened in the page) gets the same index and sees the same file.
+    """
+    key = (path, snapshot)
+    if snapshot and key in _snapshot_cache:
+        return _snapshot_cache[key]
     if time.time() - stat.st_mtime < RECORDING_GRACE_SECONDS:
-        return None
+        try:
+            index = fmp4_index.build_index(path, partial=True)
+        except (OSError, struct.error):
+            index = None
+        if snapshot:
+            if len(_snapshot_cache) >= 32:
+                _snapshot_cache.clear()
+            _snapshot_cache[key] = index
+        return index
     key = (stat.st_mtime_ns, stat.st_size)
     cached = _index_cache.get(path)
     if cached and cached[0] == key:
@@ -257,13 +275,15 @@ def make_handler(directory, live_url):
         server_version = "PicamRecordings/1.0"
 
         def do_GET(self):
-            path = urlparse(self.path).path
+            url = urlparse(self.path)
+            path = url.path
             if path == "/":
                 self.send_page()
             elif path.startswith("/download/"):
                 self.send_recording(unquote(path[len("/download/"):]), attachment=True)
             elif path.startswith("/video/"):
-                self.send_recording(unquote(path[len("/video/"):]), attachment=False)
+                snapshot = parse_qs(url.query).get("snapshot", [None])[0]
+                self.send_recording(unquote(path[len("/video/"):]), attachment=False, snapshot=snapshot)
             else:
                 self.send_error(HTTPStatus.NOT_FOUND)
 
@@ -276,7 +296,7 @@ def make_handler(directory, live_url):
             self.end_headers()
             self.wfile.write(content)
 
-        def send_recording(self, name, attachment):
+        def send_recording(self, name, attachment, snapshot=None):
             # Only serve plain .mp4 file names that exist directly in the recordings folder.
             if name != os.path.basename(name) or not name.endswith(".mp4"):
                 self.send_error(HTTPStatus.NOT_FOUND)
@@ -289,7 +309,7 @@ def make_handler(directory, live_url):
                 return
             with f:
                 stat = os.fstat(f.fileno())
-                index = None if attachment else preview_index(file_path, stat)
+                index = None if attachment else preview_index(file_path, stat, snapshot)
                 size = index.virtual_size if index else stat.st_size
                 start, end = 0, size - 1
                 range_header = self.headers.get("Range")
