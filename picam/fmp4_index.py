@@ -170,12 +170,21 @@ def build_sidx(track_id, timescale, earliest, references):
     return struct.pack(">I4s", 8 + len(body), b"sidx") + body
 
 
-def build_index(path):
-    """Returns an Index for a finished MediaMTX recording, or None if it can't be indexed safely."""
+def build_index(path, partial=False):
+    """Returns an Index for a MediaMTX recording, or None if it can't be indexed safely.
+
+    With partial set, a recording that is still being written is indexed up to its last
+    complete fragment, and the Index presents the file as ending there.
+    """
     with open(path, "rb") as f:
         f.seek(0, 2)
         file_size = f.tell()
         boxes = list(_boxes(f, 0, file_size))
+        if partial:
+            if len(boxes) > 2 and boxes[-1][1] == b"moof":
+                boxes.pop()
+            if boxes:
+                file_size = boxes[-1][0] + boxes[-1][2]
         if len(boxes) < 4 or boxes[0][1] != b"ftyp" or boxes[1][1] != b"moov":
             return None
         if boxes[-1][0] + boxes[-1][2] != file_size:

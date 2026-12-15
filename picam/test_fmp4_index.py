@@ -106,6 +106,37 @@ class Fmp4IndexTest(unittest.TestCase):
             f.write(data[:-1000])
         self.assertIsNone(fmp4_index.build_index(truncated))
 
+    def test_recording_still_being_written(self):
+        with open(self.fragmented, "rb") as f:
+            data = f.read()
+            boxes = list(fmp4_index._boxes(f, 0, len(data)))
+        moofs = [b for b in boxes if b[1] == b"moof"]
+        sixth = moofs[5]
+        cuts = {
+            "inside mdat": sixth[0] + sixth[2] + 100,
+            "after moof": sixth[0] + sixth[2],
+            "inside moof": sixth[0] + 20,
+        }
+        for label, cut in cuts.items():
+            with self.subTest(label):
+                partial = os.path.join(self.tmp.name, "partial.mp4")
+                with open(partial, "wb") as f:
+                    f.write(data[:cut])
+                self.assertIsNone(fmp4_index.build_index(partial))
+                index = fmp4_index.build_index(partial, partial=True)
+                self.assertIsNotNone(index)
+                self.assertEqual(index.file_size, sixth[0])
+                self.assertEqual(struct.unpack_from(">H", index.sidx, 38)[0], 5)
+
+                out = os.path.join(self.tmp.name, "partial-indexed.mp4")
+                with open(out, "wb") as f:
+                    f.write(self.virtual_bytes(partial, index))
+                self.assertAlmostEqual(probe_duration(out), 5.0, places=1)
+                decode = subprocess.run(["ffmpeg", "-v", "error", "-i", out, "-f", "null", "-"],
+                                        capture_output=True, text=True)
+                self.assertEqual(decode.returncode, 0, decode.stderr)
+                self.assertEqual(decode.stderr, "")
+
 
 class IndexReadTest(unittest.TestCase):
     def test_read_splices_sidx(self):
