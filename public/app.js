@@ -408,6 +408,11 @@ async function generateReply(c) {
     });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
+      if (data.blocked) {
+        const latest = getChat(c.id);
+        if (latest.messages.at(-1)?.role === 'user') latest.messages.pop();
+        saveChat(c.id, latest);
+      }
       throw new Error(data.error || `Request failed (${res.status})`);
     }
     const reader = res.body.getReader();
