@@ -64,13 +64,14 @@ EOF
 if ! grep -q '^  hubble:' "$MEDIAMTX_CONFIG"; then
   cp "$MEDIAMTX_CONFIG" "${MEDIAMTX_CONFIG}.bak-before-hubble"
   # MP4 can't hold the camera's G.711 audio, so it is converted to AAC; video is copied untouched.
-  # The camera's own timestamps sometimes jump backwards, so frames are stamped with the Pi's clock.
+  # The camera's own timestamps sometimes jump backwards, so frames are stamped with the Pi's clock
+  # (the small audio jitter that causes is corrected by ffmpeg, so its warnings are not logged).
   python3 - "$MEDIAMTX_CONFIG" "$PORT" <<'EOF'
 import sys
 path, port = sys.argv[1], sys.argv[2]
 block = (
     "  hubble:\n"
-    "    runOnInit: bash -c 'ffmpeg -hide_banner -loglevel warning -rtsp_transport tcp -use_wallclock_as_timestamps 1"
+    "    runOnInit: bash -c 'ffmpeg -hide_banner -loglevel error -rtsp_transport tcp -use_wallclock_as_timestamps 1"
     f" -i rtsp://user:pass@127.0.0.1:{port}/blinkhd -c:v copy -c:a aac -b:a 32k"
     " -f rtsp -rtsp_transport tcp rtsp://localhost:$RTSP_PORT/$MTX_PATH'\n"
     "    runOnInitRestart: yes\n"
