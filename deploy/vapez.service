@@ -1,0 +1,16 @@
+# systemd unit for running without Docker.
+# sudo cp deploy/vapez.service /etc/systemd/system/ && sudo systemctl enable --now vapez
+[Unit]
+Description=Vapez AI companion website
+After=network.target ollama.service
+
+[Service]
+Type=simple
+User=vapez
+WorkingDirectory=/opt/vapez
+ExecStart=/usr/bin/node server.js
+Restart=on-failure
+Environment=NODE_ENV=production
+
+[Install]
+WantedBy=multi-user.target
