@@ -17,7 +17,8 @@ _HEX = re.compile(r"0x[0-9a-f]+|\b[0-9a-f]{8,}\b")
 _NUM = re.compile(r"\d+")
 _INTERESTING = re.compile(
     r"panic|oops|fault|abort|overflow|sanitizer|smash|double free|corrupt|"
-    r"segmentation|signal|timed out|assert|bug",
+    r"segmentation|signal|timed out|assert|bug|exc_|fatal error|uncaught exception|"
+    r"kernel trap|illegal instruction|crashed",
     re.IGNORECASE,
 )
 

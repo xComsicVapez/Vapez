@@ -95,13 +95,45 @@ def heuristic_triage(result: ExecResult, data: bytes | None = None) -> Triage:
             source="heuristic",
         )
 
-    if signal in {"SIGSEGV", "SIGBUS"} or "segmentation fault" in out or "segfault" in detail:
+    if "uncaught exception" in out:
+        return Triage(
+            severity="medium",
+            summary="Uncaught Objective-C exception terminated the process.",
+            likely_cause="An NSException (bad index, nil argument, invalid state) escaped to the "
+                         "top level, usually from unvalidated input reaching a framework call.",
+            next_steps=[
+                "Read the exception name/reason and the throwing call in the backtrace.",
+                "Add input validation before the throwing API, or catch and reject the input.",
+                "Check whether attacker-controlled data can pick which exception is thrown.",
+            ],
+            source="heuristic",
+        )
+
+    if signal in {"SIGTRAP", "SIGILL"} or re.search(r"exc_breakpoint|exc_bad_instruction", out) \
+            or re.search(r"fatal error:.*\bline \d+", out) or "illegal instruction" in out:
+        return Triage(
+            severity="medium",
+            summary=f"Runtime trap ({signal or 'EXC_BREAKPOINT'}) — a deliberate runtime check failed.",
+            likely_cause="Swift precondition (array bounds, integer overflow, force-unwrap of nil, "
+                         "forced cast) or __builtin_trap. Typically a crash/DoS rather than memory "
+                         "corruption, unless the surrounding code uses unsafe pointers.",
+            next_steps=[
+                "Run the reproducer under lldb and `bt` to find the failing check.",
+                "Look for force-unwraps (!), try!, as!, and unchecked arithmetic on input fields.",
+                "Confirm no unsafe pointer code is reachable before the trap (that would raise severity).",
+            ],
+            source="heuristic",
+        )
+
+    if signal in {"SIGSEGV", "SIGBUS"} or "segmentation fault" in out or "segfault" in detail \
+            or "exc_bad_access" in out:
         return Triage(
             severity="high",
-            summary=f"Crash via {signal or 'SIGSEGV'} — likely invalid memory access.",
+            summary=f"Crash via {signal or 'SIGSEGV / EXC_BAD_ACCESS'} — likely invalid memory access.",
             likely_cause="Null/wild pointer dereference, buffer overflow, or corrupted control flow.",
             next_steps=[
-                "Replay the saved reproducer under a debugger (gdb / lldb).",
+                "Replay the saved reproducer under a debugger (lldb / gdb); for EXC_BAD_ACCESS "
+                "check the faulting address and `KERN_INVALID_ADDRESS` vs `KERN_PROTECTION_FAILURE`.",
                 "Check whether larger or longer inputs also crash (overflow vs. magic value).",
                 "If fuzzing a kernel, look for Oops / page-fault lines in the serial log.",
             ],
@@ -122,7 +154,7 @@ def heuristic_triage(result: ExecResult, data: bytes | None = None) -> Triage:
             source="heuristic",
         )
 
-    if "panic" in out or "oops" in out:
+    if "panic" in out or "oops" in out or "kernel trap" in out:
         return Triage(
             severity="critical",
             summary="Kernel panic / Oops detected in target output.",

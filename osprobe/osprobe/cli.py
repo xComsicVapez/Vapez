@@ -26,6 +26,7 @@ from .fuzzer import Fuzzer
 from .llm import LLMClient
 from .memory import Memory
 from .minimize import minimize
+from .profiles import PROFILES, seed_corpus
 from .review import record_hits, review_source
 from .targets import CommandTarget, NetworkTarget, SourceTarget, Target, qemu_kernel_target
 
@@ -122,7 +123,10 @@ def cmd_target_add(args: argparse.Namespace) -> int:
                 connect_timeout=args.timeout,
             )
         elif args.kind == "source":
-            target = SourceTarget(name=args.name, path=args.path or ".")
+            globs = {"name": args.name, "path": args.path or "."}
+            if args.glob:
+                globs["include_globs"] = args.glob
+            target = SourceTarget(**globs)
         elif args.kind == "qemu":
             if not args.kernel:
                 raise SystemExit("--kernel is required for qemu targets")
@@ -471,6 +475,38 @@ def cmd_minimize(args: argparse.Namespace) -> int:
         mem.close()
 
 
+def cmd_corpus_seed(args: argparse.Namespace) -> int:
+    ws = Workspace.resolve(args.home)
+    mem = _open_memory(ws, sys.argv, "corpus.seed")
+    try:
+        try:
+            written = seed_corpus(args.profile, ws.corpus_dir, overwrite=args.overwrite)
+        except ValueError as exc:
+            raise SystemExit(str(exc)) from exc
+        for path in written:
+            print(f"  wrote {path.name} ({path.stat().st_size} bytes)")
+        skipped = len(PROFILES[args.profile]()) - len(written)
+        if skipped:
+            print(f"  skipped {skipped} existing file(s) (use --overwrite to replace)")
+        mem.log("corpus.seed", f"seeded corpus with profile '{args.profile}' ({len(written)} files)")
+        print(f"corpus now has {sum(1 for p in ws.corpus_dir.iterdir() if p.is_file())} input(s)")
+        return 0
+    finally:
+        mem.close()
+
+
+def cmd_corpus_list(args: argparse.Namespace) -> int:
+    ws = Workspace.resolve(args.home)
+    if not ws.corpus_dir.is_dir():
+        print("no corpus yet. Run `osprobe init`.")
+        return 1
+    files = sorted(p for p in ws.corpus_dir.iterdir() if p.is_file())
+    for p in files:
+        print(f"  {p.name:32s} {p.stat().st_size:8d} bytes")
+    print(f"{len(files)} input(s)")
+    return 0
+
+
 def cmd_history(args: argparse.Namespace) -> int:
     ws = Workspace.resolve(args.home)
     if not ws.exists():
@@ -632,6 +668,8 @@ def build_parser() -> argparse.ArgumentParser:
     add.add_argument("--host", default="127.0.0.1")
     add.add_argument("--port", type=int)
     add.add_argument("--path", help="source tree path")
+    add.add_argument("--glob", action="append",
+                     help="source file glob to review (repeatable; default covers C/C++/ObjC/Swift/Rust/asm)")
     add.add_argument("--kernel", help="kernel image path for qemu targets")
     add.add_argument("--qemu", help="qemu binary (default qemu-system-x86_64)")
     add.add_argument("--timeout", type=float, default=5.0)
@@ -672,6 +710,17 @@ def build_parser() -> argparse.ArgumentParser:
     be_test = be_sub.add_parser("test", help="check that backends respond and measure latency")
     be_test.add_argument("name", nargs="?")
     be_test.set_defaults(func=cmd_backend_test)
+
+    corpus = sub.add_parser("corpus", help="manage the fuzzing input corpus")
+    corpus_sub = corpus.add_subparsers(dest="corpus_cmd", required=True)
+    seed_p = corpus_sub.add_parser(
+        "seed", help="add valid structured inputs (e.g. Mach-O, plist) so fuzzing gets past magic checks"
+    )
+    seed_p.add_argument("--profile", default="apple", choices=sorted(PROFILES))
+    seed_p.add_argument("--overwrite", action="store_true")
+    seed_p.set_defaults(func=cmd_corpus_seed)
+    corpus_list = corpus_sub.add_parser("list", help="list corpus inputs")
+    corpus_list.set_defaults(func=cmd_corpus_list)
 
     fuzz = sub.add_parser("fuzz", help="mutation-fuzz a command/network/qemu target")
     fuzz.add_argument("target")

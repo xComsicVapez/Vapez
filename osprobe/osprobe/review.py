@@ -30,6 +30,19 @@ RULES: list[tuple[re.Pattern[str], str, str]] = [
     (re.compile(r"\bunwrap\s*\(\s*\)"), "low", "unwrap() — panic on None/Err; prefer expect or ?"),
     (re.compile(r"TODO.*(?:security|unsafe|overflow|bounds)", re.IGNORECASE), "low", "security-related TODO"),
     (re.compile(r"\bunsafe\s*\{"), "low", "unsafe block — audit invariants"),
+    # C / C++ / Objective-C / Swift / kernel-style code
+    (re.compile(r"\balloca\s*\("), "high", "alloca() — attacker-sized stack allocation can overflow the stack"),
+    (re.compile(r"\b(?:system|popen)\s*\("), "high", "system()/popen() — command injection if any input reaches it"),
+    (re.compile(r"\b(?:printf|NSLog)\s*\(\s*[A-Za-z_]\w*\s*\)"), "high", "format string taken from a variable"),
+    (re.compile(r"\b(?:copyin|copyout|copyinstr)\s*\("), "medium", "copyin/copyout — verify the user-supplied length is bounded"),
+    (re.compile(r"\b(?:kalloc|IOMalloc|kmem_alloc)\w*\s*\("), "medium", "kernel allocation — check the size arithmetic cannot overflow"),
+    (re.compile(r"\bmemmove\s*\([^,]+,\s*[^,]+,\s*[^)]*\)"), "medium", "memmove — verify length is trusted"),
+    (re.compile(r"\bstrncpy\s*\("), "low", "strncpy does not NUL-terminate on truncation"),
+    (re.compile(r"\bunsafeBitCast\b|\bUnsafe(?:Mutable)?(?:Raw)?(?:Buffer)?Pointer\b|\bwithUnsafe\w*"), "low",
+     "Swift unsafe pointer API — audit bounds and lifetime"),
+    (re.compile(r"\btry!|\bas!\s|\w!\.\w|\w!\["), "low",
+     "Swift force try/cast/unwrap traps on bad input — reachable from untrusted data?"),
+    (re.compile(r"\bNSTask\b|\bProcess\(\)"), "medium", "spawns a process — check argument and path injection"),
 ]
 
 

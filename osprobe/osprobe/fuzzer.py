@@ -27,7 +27,12 @@ from .mutator import Mutator
 from .signature import crash_signature
 from .targets import STATUS_HANG, STATUS_OK, ExecResult, Target
 
-DEFAULT_TOKENS = [b"GET ", b"POST ", b"HTTP/1.1", b"\r\n", b"\x00\x00", b"%s", b"%n", b"../"]
+DEFAULT_TOKENS = [
+    b"GET ", b"POST ", b"HTTP/1.1", b"\r\n", b"\x00\x00", b"%s", b"%n", b"../",
+    # Mach-O (64/32-bit little endian, universal), property lists, Objective-C format.
+    b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe", b"\xca\xfe\xba\xbe",
+    b"bplist00", b"<?xml version=\"1.0\"?>", b"<plist", b"<dict>", b"<key>", b"%@",
+]
 MAX_CORPUS = 256
 MAX_CORPUS_ENTRY = 4096
 _PRINTABLE_RUN = re.compile(rb"[\x20-\x7e]{3,16}")

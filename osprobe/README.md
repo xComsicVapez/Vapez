@@ -90,6 +90,36 @@ Without any backend, everything still works using free offline heuristics.
 
 This is in-context learning plus memory, not weight updates; its limits are the quality of the models you point it at.
 
+## Testing an Apple-style OS
+
+If your OS follows Apple's conventions (Mach-O executables, plist configuration, `launchd`-style services,
+Swift/Objective-C/C++ userland, an XNU-like kernel), osprobe understands that vocabulary:
+
+- **Crash detection and triage** recognise `EXC_BAD_ACCESS` / `EXC_BREAKPOINT`, `Thread N Crashed`, Swift
+  `Fatal error: ... line N` traps (SIGTRAP/SIGILL), uncaught Objective-C exceptions, and `panic(cpu ...)` /
+  `Kernel trap at`. Each gets a specific explanation and `lldb` guidance instead of a generic one.
+- **Structured seeds.** Random bytes never get past a loader's magic-number check. `osprobe corpus seed
+  --profile apple` writes valid Mach-O (arm64, x86_64, dylib), a universal binary, and XML and binary plists
+  so mutations reach the load-command walker, section tables, and length fields. Mach-O and plist magic
+  values are also in the mutation dictionary.
+- **Source review** flags Swift `try!` / `as!` / force-unwraps / unsafe pointers, Objective-C `NSLog(var)` and
+  `NSTask`, `system()`, `alloca()`, and kernel-style `copyin` / `copyout` / `kalloc` / `IOMalloc`.
+
+```bash
+osprobe corpus seed --profile apple
+osprobe target add loader --kind command --argv '["./your-loader", "@@"]' --timeout 2
+osprobe fuzz loader -n 2000 --triage
+
+osprobe target add kernel-src --kind source --path ./xnu-like --glob '**/*.c' --glob '**/*.cpp'
+osprobe review kernel-src
+```
+
+On the included demo loader (`examples/macho_loader.py`, five planted bugs) 600 iterations found 0 crashes
+without the seeds and 4 to 5 distinct bugs with them.
+
+The seeds follow the public `mach-o/loader.h` / `mach-o/fat.h` layouts and `file(1)` identifies them as valid
+Mach-O. They are meant to exercise *your* loader, and have not been run through Apple's `dyld`.
+
 ## Targets
 
 | Kind | What it exercises | How to register |
@@ -111,6 +141,7 @@ osprobe review mysrc
 osprobe init | status
 osprobe target add|list
 osprobe backend add|list|test|enable|disable|remove
+osprobe corpus seed [--profile apple] | list
 osprobe fuzz <target> [-n N] [--triage] [--stop-on-crash]
 osprobe review <source-target>
 osprobe agent <target> [--steps N] [--batch N]

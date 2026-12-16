@@ -40,6 +40,19 @@ CRASH_MARKERS = [
     re.compile(rb"double free or corruption", re.IGNORECASE),
     re.compile(rb"Unable to handle kernel", re.IGNORECASE),
     re.compile(rb"Oops:", re.IGNORECASE),
+    # Apple-style systems: Mach exceptions, crash-report headers, Swift traps,
+    # uncaught Objective-C exceptions, and kernel traps.
+    re.compile(rb"\bEXC_(?:BAD_ACCESS|BAD_INSTRUCTION|BREAKPOINT|CRASH|ARITHMETIC|GUARD)\b"),
+    re.compile(rb"Thread \d+ Crashed"),
+    re.compile(rb"Terminating app due to uncaught exception", re.IGNORECASE),
+    re.compile(rb"Fatal error:.*\bline \d+"),
+    re.compile(rb"Kernel trap at", re.IGNORECASE),
+    re.compile(rb"Illegal instruction: \d+"),
+]
+
+DEFAULT_SOURCE_GLOBS = [
+    "**/*.c", "**/*.h", "**/*.cc", "**/*.cpp", "**/*.hpp", "**/*.m", "**/*.mm",
+    "**/*.swift", "**/*.rs", "**/*.S", "**/*.s", "**/*.asm",
 ]
 
 STATUS_OK = "ok"
@@ -258,8 +271,7 @@ class SourceTarget(Target):
     """A source tree to review. Not executed; consumed by the review path."""
 
     path: str = "."
-    include_globs: list[str] = field(default_factory=lambda: ["**/*.c", "**/*.h", "**/*.rs",
-                                                              "**/*.S", "**/*.asm"])
+    include_globs: list[str] = field(default_factory=lambda: list(DEFAULT_SOURCE_GLOBS))
     kind: str = field(default="source", init=False)
 
     def spec(self) -> dict[str, Any]:
