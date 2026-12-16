@@ -17,7 +17,7 @@ if [[ $EUID -ne 0 ]]; then
   exit 1
 fi
 
-apt-get install -y -qq python3-aiohttp python3-cryptography ffmpeg >/dev/null
+DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3-aiohttp python3-cryptography ffmpeg >/dev/null
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT

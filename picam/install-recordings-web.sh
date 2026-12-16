@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Installs the recordings download page as a systemd service that only listens on Tailscale.
+# Every camera folder in RECORDINGS_ROOT (one per MediaMTX path) gets its own tab.
 set -euo pipefail
 
 BRANCH="${BRANCH:-master}"
 BASE_URL="${BASE_URL:-https://raw.githubusercontent.com/xComsicVapez/Vapez/${BRANCH}/picam}"
-RECORDINGS_DIR="${RECORDINGS_DIR:-/home/pi/recordings/cam}"
+RECORDINGS_ROOT="${RECORDINGS_ROOT:-/home/pi/recordings}"
 SERVICE_USER="${SERVICE_USER:-pi}"
 PORT="${PORT:-8080}"
 
@@ -31,7 +32,7 @@ Wants=network-online.target
 
 [Service]
 User=${SERVICE_USER}
-ExecStart=/usr/bin/python3 /usr/local/bin/recordings_web.py --dir ${RECORDINGS_DIR} --bind ${TS_IP} --port ${PORT}
+ExecStart=/usr/bin/python3 /usr/local/bin/recordings_web.py --root ${RECORDINGS_ROOT} --bind ${TS_IP} --port ${PORT}
 Restart=always
 RestartSec=5
 
