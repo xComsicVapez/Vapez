@@ -1,23 +1,25 @@
-"""Autonomous-ish agent loop for hands-on OS testing.
+"""Bounded agent loop for hands-on OS testing.
 
-The agent does real work against a registered target: fuzz for a batch of
-iterations, triage any new findings, record what it decided and why, then
-either stop or propose/execute the next batch. It is deliberately bounded —
-you pick the max steps — so it never runs forever without you asking.
+Each step does real work against a registered target — fuzz and triage, or
+source review — records what it did in memory, and adapts: when a step finds
+nothing new the next one fuzzes harder, and when it finds something the
+crashing input is already in the corpus for the next step to build on. The loop
+is bounded by ``max_steps`` so it never runs unattended without you asking.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
+from typing import Any
 
-from .analyzer import apply_triage_to_finding, load_repro_bytes, suggest_next_inputs, triage
+from .analyzer import suggest_next_inputs, triage_pending
 from .config import Workspace
 from .fuzzer import Fuzzer
-from .llm import LLMClient
 from .memory import Memory
 from .review import record_hits, review_source
 from .targets import SourceTarget, Target
+
+MAX_ADAPTIVE_BATCH = 2000
 
 
 @dataclass
@@ -26,6 +28,7 @@ class AgentStepResult:
     action: str
     summary: str
     crashes: int = 0
+    unique: int = 0
     findings_triaged: int = 0
 
 
@@ -37,7 +40,7 @@ class Agent:
     workspace: Workspace
     target: Target
     target_id: int | None
-    llm: LLMClient | None = None
+    llm: Any | None = None
     fuzz_batch: int = 50
     seed: int | None = 0
 
@@ -49,31 +52,30 @@ class Agent:
             actor="agent",
         )
 
+        batch = self.fuzz_batch
         for step in range(1, max_steps + 1):
             if isinstance(self.target, SourceTarget):
                 result = self._step_review(step)
             else:
-                result = self._step_fuzz_and_triage(step)
+                result = self._step_fuzz_and_triage(step, batch)
+                if result.unique == 0:
+                    batch = min(batch * 2, MAX_ADAPTIVE_BATCH)
             results.append(result)
             self.memory.log(
                 "agent.step",
                 f"step {step}: {result.action} — {result.summary}",
                 actor="agent",
-                data={"crashes": result.crashes, "triaged": result.findings_triaged},
+                data={"crashes": result.crashes, "unique": result.unique,
+                      "triaged": result.findings_triaged},
             )
 
-            suggestions = suggest_next_inputs(self.memory, self.llm, limit=3)
-            for s in suggestions:
-                self.memory.add_note(f"[agent suggestion] {s}", author="agent")
-
-            # Stop early if we already have crashes and user asked for a short run.
-            if result.crashes and step >= 1 and max_steps <= 2:
-                break
+            for suggestion in suggest_next_inputs(self.memory, self.llm, limit=3):
+                self.memory.add_note(f"[agent suggestion] {suggestion}", author="agent", dedupe=True)
 
         self.memory.log("agent.done", f"agent finished after {len(results)} steps", actor="agent")
         return results
 
-    def _step_fuzz_and_triage(self, step: int) -> AgentStepResult:
+    def _step_fuzz_and_triage(self, step: int, batch: int) -> AgentStepResult:
         fuzzer = Fuzzer(
             target=self.target,
             workspace_corpus=self.workspace.corpus_dir,
@@ -82,16 +84,17 @@ class Agent:
             target_id=self.target_id,
             seed=(self.seed or 0) + step,
         )
-        stats = fuzzer.run(iterations=self.fuzz_batch, stop_on_first_crash=False)
-        triaged = self._triage_untriaged()
+        stats = fuzzer.run(iterations=batch)
+        triaged = self._triage_untriaged(static=False)
         return AgentStepResult(
             step=step,
             action="fuzz+triage",
             summary=(
-                f"{stats.iterations} iters, {stats.crashes} crashes, "
-                f"{stats.hangs} hangs, {triaged} findings triaged"
+                f"{stats.iterations} iters, {stats.crashes + stats.hangs} crash events "
+                f"({stats.unique_crashes} new unique), {triaged} findings triaged"
             ),
             crashes=stats.crashes + stats.hangs,
+            unique=stats.unique_crashes,
             findings_triaged=triaged,
         )
 
@@ -99,44 +102,23 @@ class Agent:
         assert isinstance(self.target, SourceTarget)
         hits = review_source(self.target)
         recorded = record_hits(self.memory, self.target_id, hits)
-        triaged = self._triage_untriaged(static_only=True)
+        triaged = self._triage_untriaged(static=True)
         return AgentStepResult(
             step=step,
             action="source-review",
-            summary=f"{recorded} static hits recorded, {triaged} marked triaged",
+            summary=f"{recorded} new static hits recorded, {triaged} triaged",
             crashes=0,
+            unique=recorded,
             findings_triaged=triaged,
         )
 
-    def _triage_untriaged(self, static_only: bool = False) -> int:
-        from .targets import ExecResult
-
-        count = 0
-        for finding in self.memory.list_findings(limit=50, only_untriaged=True):
-            if static_only and finding["signal"] != "static":
-                continue
-            data = load_repro_bytes(finding["repro_path"])
-            # Reconstruct a minimal ExecResult from stored fields for triage.
-            status = "crash"
-            title = finding["title"] or ""
-            if title.startswith("hang"):
-                status = "hang"
-            result = ExecResult(
-                status=status,
-                signal=finding["signal"],
-                detail=finding["detail"] or "",
-                output=_read_output_sidecar(finding["repro_path"]),
-            )
-            t = triage(result, data, self.llm)
-            apply_triage_to_finding(self.memory, int(finding["id"]), t)
-            count += 1
-        return count
-
-
-def _read_output_sidecar(repro_path: str | None) -> bytes:
-    if not repro_path:
-        return b""
-    meta = Path(repro_path).with_suffix(".txt")
-    if meta.is_file():
-        return meta.read_bytes()
-    return b""
+    def _triage_untriaged(self, *, static: bool) -> int:
+        rows = [
+            r
+            for r in self.memory.list_findings(limit=200, only_untriaged=True)
+            if (r["signal"] == "static") == static
+            and (self.target_id is None or r["target_id"] == self.target_id)
+        ]
+        if not rows:
+            return 0
+        return len(triage_pending(self.memory, self.llm, rows))

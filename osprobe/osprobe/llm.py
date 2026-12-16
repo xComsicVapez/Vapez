@@ -19,6 +19,7 @@ import urllib.request
 from dataclasses import dataclass
 from typing import Any
 
+from . import __version__
 from .config import LLMConfig
 
 
@@ -56,7 +57,7 @@ class LLMClient:
         body = json.dumps(payload).encode("utf-8")
         headers = {
             "Content-Type": "application/json",
-            "User-Agent": "osprobe/0.1",
+            "User-Agent": f"osprobe/{__version__}",
         }
         if self.config.api_key:
             headers["Authorization"] = f"Bearer {self.config.api_key}"
@@ -76,3 +77,16 @@ class LLMClient:
             return data["choices"][0]["message"]["content"].strip()
         except (KeyError, IndexError, json.JSONDecodeError, TypeError) as exc:
             raise RuntimeError(f"unexpected LLM response: {raw[:400]}") from exc
+
+    def list_models(self) -> list[str]:
+        """Model ids the server advertises (``GET /models``); best effort."""
+        headers = {"User-Agent": f"osprobe/{__version__}"}
+        if self.config.api_key:
+            headers["Authorization"] = f"Bearer {self.config.api_key}"
+        req = urllib.request.Request(f"{self.config.base_url}/models", headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=self.config.timeout) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            return [str(m["id"]) for m in data.get("data", []) if "id" in m]
+        except (urllib.error.URLError, json.JSONDecodeError, KeyError, TypeError, OSError):
+            return []

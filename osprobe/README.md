@@ -7,7 +7,9 @@ osprobe is built so you can *do* the testing, not just talk about it:
 - Mutation-fuzz a binary, a QEMU-booted kernel, or a network service on your OS
 - Static-pattern review of your source tree
 - **Persistent memory** — every command, event, finding, and note is stored in SQLite so nothing gets mixed up across sessions
-- Optional LLM triage (hosted API **or free local model**); otherwise free heuristics
+- **Crash dedupe + minimizer** — one bug is one finding (with a count), and `osprobe minimize` shrinks its reproducer
+- **AI triage that gets better with hardware** — add your own or rented GPUs as backends; they share the work and vote
+- **It learns from your corrections** — tell it a triage was wrong once and it remembers
 
 > Only use this against systems you own or are explicitly authorized to test.
 
@@ -17,7 +19,6 @@ osprobe is built so you can *do* the testing, not just talk about it:
 cd osprobe
 pip install -e ".[dev]"
 
-# create the workspace (./.osprobe by default)
 osprobe init
 
 # register the included demo vulnerable parser
@@ -27,16 +28,67 @@ osprobe target add vuln --kind command \
 
 # seed a near-crash input, then fuzz
 printf 'MAGIC\x00AAAAAAAAAAAAAAAAAAAA' > .osprobe/corpus/near.bin
-osprobe fuzz vuln -n 200 --stop-on-crash --triage
+osprobe fuzz vuln -n 200 --triage
 
-# remember / recall anything
+osprobe findings -v          # one line per unique bug, with occurrence counts
+osprobe minimize 1           # shrink finding #1's reproducer
+osprobe feedback 1 wrong --severity low --note "intentional demo bug"
+
 osprobe note "board boots with -serial stdio, panic on bad drive"
 osprobe recall panic
 osprobe ask "what crashes have we seen so far?"
-
-# hands-on agent loop (fuzz + triage + suggestions)
-osprobe agent vuln --steps 2 --batch 100
+osprobe agent vuln --steps 3 --batch 100
 ```
+
+## Making the AI smarter with more hardware
+
+osprobe does not train a model. What more hardware gives you is real, and each piece is tested:
+
+| You add | What changes |
+|---------|--------------|
+| A **bigger model** on a bigger GPU | Give it a higher `--weight`; it counts for more in votes |
+| **A second (third, ...) GPU/model** | Every crash is triaged by all of them in parallel and combined by weighted vote. The result reports how strongly they agreed |
+| **More GPUs** | Findings are triaged in parallel across backends, so big campaigns finish sooner |
+| **A flaky rented box** | Automatic failover and a circuit breaker; a dead backend never stalls a campaign |
+
+A backend is any OpenAI-compatible server: Ollama, vLLM, llama.cpp, LM Studio, a rented RunPod / Vast.ai / Lambda machine running one of those, or a hosted API.
+
+```bash
+# your own GPU box on the LAN
+osprobe backend add home-gpu --url http://192.168.1.50:11434/v1 --model llama3.1:8b --priority 10
+
+# a bigger model on a rented A100 (key is read from an env var, never stored)
+export RENTED_KEY=...
+osprobe backend add a100 --url http://127.0.0.1:8000/v1 --model llama-3.1-70b \
+  --api-key-env RENTED_KEY --weight 4 --concurrency 8 --tag gpu=A100
+
+osprobe backend test        # latency, and warns if the model name isn't served there
+osprobe backend list
+osprobe backend disable a100    # when you stop paying for it
+osprobe backend remove a100
+```
+
+`--llm-mode failover|ensemble|auto` controls routing (`auto` = ensemble once you have two or more backends).
+Without any backend, everything still works using free offline heuristics.
+
+### Renting a GPU safely
+
+1. Start an OpenAI-compatible server on the rented machine (for example `vllm serve <model>` or `ollama serve`).
+2. **Don't expose the port to the internet.** Tunnel it instead:
+   `ssh -N -L 8000:localhost:8000 user@rented-host`, then register `http://127.0.0.1:8000/v1`.
+3. A rented host is someone else's machine. Crash output can describe your OS internals, so osprobe
+   **redacts prompts by default for any non-LAN host** (raw input bytes, addresses, and file paths are
+   stripped). Note that a tunnel to `127.0.0.1` looks local to osprobe, so pass `--redact` explicitly for tunnelled
+   rented boxes. Use `--no-redact` only for machines you control.
+4. Source code is never sent to any model; source review is local pattern matching.
+
+### How it learns
+
+- Every crash gets a **signature** (status, signal, normalised crash lines). Repeats are counted, not duplicated, and the **smallest** input seen is kept as the reproducer. This holds across runs.
+- `osprobe feedback <id> correct|wrong --severity S --note "..."` stores your correction. It is then (a) shown to the models as an example in future prompts, alongside similar past findings, and (b) applied directly by the offline heuristics to any finding with the same signature.
+- Fuzzing feeds on itself: new crashing inputs join the corpus, and printable tokens in the corpus become a mutation dictionary.
+
+This is in-context learning plus memory, not weight updates; its limits are the quality of the models you point it at.
 
 ## Targets
 
@@ -53,39 +105,43 @@ osprobe target add mysrc    --kind source --path ./kernel
 osprobe review mysrc
 ```
 
-## AI / LLM — free by default
-
-You do **not** need a paid plan.
-
-| Mode | Setup | Cost |
-|------|--------|------|
-| Heuristics (default) | nothing | free |
-| Local LLM (Ollama, LM Studio, …) | `OSPROBE_LLM_BASE_URL=http://127.0.0.1:11434/v1` + `OSPROBE_LLM_MODEL=…` | free |
-| Hosted API | `OSPROBE_LLM_API_KEY=…` | paid to that provider |
-
-Memory and fuzzing always work offline.
-
 ## Commands
 
 ```
 osprobe init | status
 osprobe target add|list
+osprobe backend add|list|test|enable|disable|remove
 osprobe fuzz <target> [-n N] [--triage] [--stop-on-crash]
 osprobe review <source-target>
 osprobe agent <target> [--steps N] [--batch N]
 osprobe findings [-v] [--untriaged]
 osprobe triage [--id N]
+osprobe feedback <id> correct|wrong|false-positive [--severity S] [--note T]
+osprobe minimize <id> [--max-execs N]
 osprobe history | recall <query> | note <text> | ask <question>
 ```
+
+Environment fallback (a single backend named `env`, no `backend add` needed):
+`OSPROBE_LLM_BASE_URL`, `OSPROBE_LLM_API_KEY`, `OSPROBE_LLM_MODEL`.
 
 ## Layout
 
 ```
 .osprobe/
-  memory.db     # sessions, events, targets, runs, findings, notes
-  corpus/       # seed + kept inputs
-  crashes/      # reproducers + sidecar logs
+  memory.db      # sessions, events, targets, runs, findings, notes, feedback
+  backends.json  # your GPUs/model servers (no secrets)
+  corpus/        # seed + kept inputs
+  crashes/       # reproducers (+ .min.bin) and sidecar logs
 ```
+
+## Testing
+
+```bash
+python3 -m pytest
+```
+
+GPU behaviour is tested against mock OpenAI-compatible servers (failover, circuit breaker, weighted votes,
+redaction, parallel throughput, concurrency limits). It has not been run against real rented GPUs.
 
 ## Safety
 

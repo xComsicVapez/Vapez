@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .memory import Memory
+from .signature import static_signature
 from .targets import SourceTarget
 
 # Patterns are intentionally simple and high-signal; this is a triage aid, not
@@ -68,18 +69,31 @@ def record_hits(
     target_id: int | None,
     hits: list[ReviewHit],
 ) -> int:
-    """Write review hits as findings. Returns how many were recorded."""
+    """Write review hits as findings. Returns how many *new* ones were recorded.
+
+    A hit already known for this target (same rule, file, and line) is counted
+    as another occurrence instead of creating a duplicate finding, so re-running
+    a review is idempotent.
+    """
+    known = memory.findings_by_signature(target_id)
     count = 0
     for hit in hits:
-        memory.add_finding(
+        title = f"{hit.title} @ {hit.path}:{hit.line}"
+        signature = static_signature(title)
+        if signature in known:
+            memory.bump_finding(int(known[signature]["id"]))
+            continue
+        fid = memory.add_finding(
             run_id=None,
             target_id=target_id,
             severity=hit.severity,
-            title=f"{hit.title} @ {hit.path}:{hit.line}",
+            title=title,
             detail=hit.snippet,
             repro_path=None,
             signal="static",
+            signature=signature,
         )
+        known[signature] = memory.get_finding(fid)
         count += 1
-    memory.log("review.done", f"source review recorded {count} hits")
+    memory.log("review.done", f"source review recorded {count} new hits ({len(hits)} total)")
     return count

@@ -1,16 +1,22 @@
 """Mutation fuzzer that drives a Target and persists crashes.
 
 The fuzzer loads a seed corpus (or invents a tiny default one), mutates inputs
-with :class:`~osprobe.mutator.Mutator`, exercises the target, and on every
-crash/hang writes a reproducer to the crashes directory and records a finding
-in memory. Corpus entries that exercise new behavior can be kept for further
-mutation; the loop is intentionally simple and dependency-free so it runs
-against any of the supported target kinds.
+with :class:`~osprobe.mutator.Mutator`, exercises the target, and records what
+it finds:
+
+* Crashes and hangs are **deduplicated by signature**, so one bug that fires a
+  hundred times becomes one finding with an occurrence count, not a hundred.
+  Signatures are remembered in the database, so dedupe holds across runs.
+* The **smallest** input seen for each signature is kept as its reproducer.
+* A new crash's input is added to the corpus so later mutations explore its
+  neighbourhood, and printable tokens from the corpus feed a mutation
+  dictionary so magic values and keywords get reused.
 """
 
 from __future__ import annotations
 
 import hashlib
+import re
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -18,7 +24,13 @@ from typing import Callable
 
 from .memory import Memory
 from .mutator import Mutator
-from .targets import STATUS_OK, ExecResult, Target
+from .signature import crash_signature
+from .targets import STATUS_HANG, STATUS_OK, ExecResult, Target
+
+DEFAULT_TOKENS = [b"GET ", b"POST ", b"HTTP/1.1", b"\r\n", b"\x00\x00", b"%s", b"%n", b"../"]
+MAX_CORPUS = 256
+MAX_CORPUS_ENTRY = 4096
+_PRINTABLE_RUN = re.compile(rb"[\x20-\x7e]{3,16}")
 
 
 @dataclass
@@ -27,6 +39,7 @@ class FuzzStats:
     crashes: int = 0
     hangs: int = 0
     errors: int = 0
+    unique_crashes: int = 0
     started_at: float = field(default_factory=time.time)
     finished_at: float | None = None
 
@@ -37,6 +50,24 @@ class FuzzStats:
 
 
 CrashCallback = Callable[[bytes, ExecResult, Path], None]
+
+
+@dataclass
+class _Known:
+    finding_id: int | None
+    path: Path
+    size: int
+
+
+def extract_tokens(corpus: list[bytes], limit: int = 64) -> list[bytes]:
+    """Printable runs from the corpus plus common protocol tokens."""
+    found: dict[bytes, None] = dict.fromkeys(DEFAULT_TOKENS)
+    for entry in corpus:
+        for match in _PRINTABLE_RUN.findall(entry):
+            found.setdefault(match, None)
+            if len(found) >= limit:
+                return list(found)
+    return list(found)
 
 
 @dataclass
@@ -62,7 +93,6 @@ class Fuzzer:
             if path.is_file() and not path.name.startswith("."):
                 entries.append(path.read_bytes())
         if not entries:
-            # A tiny default seed corpus so a brand-new workspace still runs.
             defaults = [
                 b"\x00",
                 b"AAAA",
@@ -77,11 +107,9 @@ class Fuzzer:
 
     def _save_crash(self, data: bytes, result: ExecResult) -> Path:
         digest = hashlib.sha1(data).hexdigest()[:12]
-        name = f"{result.status}_{digest}.bin"
-        path = self.workspace_crashes / name
+        path = self.workspace_crashes / f"{result.status}_{digest}.bin"
         path.write_bytes(data)
-        meta = path.with_suffix(".txt")
-        meta.write_text(
+        path.with_suffix(".txt").write_text(
             f"status={result.status}\n"
             f"signal={result.signal}\n"
             f"returncode={result.returncode}\n"
@@ -92,6 +120,22 @@ class Fuzzer:
         )
         return path
 
+    def _discard(self, path: Path) -> None:
+        for p in (path, path.with_suffix(".txt")):
+            if p.exists():
+                p.unlink()
+
+    def _load_known(self) -> dict[str, _Known]:
+        known: dict[str, _Known] = {}
+        if self.memory is None:
+            return known
+        for signature, row in self.memory.findings_by_signature(self.target_id).items():
+            repro = row["repro_path"]
+            path = Path(repro) if repro else Path()
+            size = path.stat().st_size if repro and path.is_file() else 1 << 30
+            known[signature] = _Known(int(row["id"]), path, size)
+        return known
+
     def run(
         self,
         iterations: int = 100,
@@ -99,8 +143,16 @@ class Fuzzer:
         on_crash: CrashCallback | None = None,
         stop_on_first_crash: bool = False,
     ) -> FuzzStats:
+        """Fuzz for ``iterations`` executions.
+
+        ``on_crash`` is called once per *new* unique crash. ``stats.crashes`` and
+        ``stats.hangs`` count every occurrence; ``stats.unique_crashes`` counts
+        distinct signatures first seen in this run.
+        """
         corpus = self.load_corpus()
+        self.mutator.set_tokens(extract_tokens(corpus))
         stats = FuzzStats()
+        known = self._load_known()
         run_id: int | None = None
         if self.memory is not None:
             run_id = self.memory.start_run(self.target_id, strategy="mutation", data={
@@ -110,7 +162,7 @@ class Fuzzer:
             self.memory.log(
                 "fuzz.start",
                 f"fuzzing {self.target.name} for {iterations} iterations "
-                f"(corpus={len(corpus)})",
+                f"(corpus={len(corpus)}, known crashes={len(known)})",
             )
 
         try:
@@ -121,16 +173,16 @@ class Fuzzer:
                 stats.iterations += 1
 
                 if result.status == STATUS_OK:
-                    # Keep short interesting-looking inputs in the corpus.
-                    if 0 < len(data) <= 256 and data not in corpus and (i % 17 == 0):
+                    if 0 < len(data) <= 256 and data not in corpus and (i % 17 == 0) \
+                            and len(corpus) < MAX_CORPUS:
                         corpus.append(data)
                         digest = hashlib.sha1(data).hexdigest()[:10]
                         (self.workspace_corpus / f"kept_{digest}.bin").write_bytes(data)
                     continue
 
-                if result.status == "hang":
+                if result.status == STATUS_HANG:
                     stats.hangs += 1
-                elif result.status == "crash":
+                elif result.is_crash:
                     stats.crashes += 1
                 else:
                     stats.errors += 1
@@ -141,19 +193,14 @@ class Fuzzer:
                         )
                     continue
 
-                repro = self._save_crash(data, result)
-                if self.memory is not None:
-                    self.memory.add_finding(
-                        run_id=run_id,
-                        target_id=self.target_id,
-                        severity="high" if result.status == "crash" else "medium",
-                        title=f"{result.status} in {self.target.name}",
-                        detail=result.detail or result.output_text(800),
-                        repro_path=str(repro),
-                        signal=result.signal,
+                signature = crash_signature(result)
+                existing = known.get(signature)
+                if existing is not None:
+                    self._record_repeat(existing, signature, data, result, known)
+                else:
+                    self._record_new(
+                        signature, data, result, run_id, known, corpus, stats, on_crash
                     )
-                if on_crash is not None:
-                    on_crash(data, result, repro)
                 if stop_on_first_crash:
                     break
         finally:
@@ -172,6 +219,56 @@ class Fuzzer:
                     "fuzz.done",
                     f"fuzzing finished: {stats.iterations} iters, "
                     f"{stats.crashes} crashes, {stats.hangs} hangs "
-                    f"in {stats.elapsed:.1f}s",
+                    f"({stats.unique_crashes} new unique) in {stats.elapsed:.1f}s",
                 )
         return stats
+
+    def _record_repeat(
+        self,
+        existing: _Known,
+        signature: str,
+        data: bytes,
+        result: ExecResult,
+        known: dict[str, _Known],
+    ) -> None:
+        if self.memory is not None and existing.finding_id is not None:
+            self.memory.bump_finding(existing.finding_id)
+        if len(data) < existing.size:
+            path = self._save_crash(data, result)
+            if path != existing.path:
+                if existing.path.name:
+                    self._discard(existing.path)
+                if self.memory is not None and existing.finding_id is not None:
+                    self.memory.update_finding_repro(existing.finding_id, str(path))
+            known[signature] = _Known(existing.finding_id, path, len(data))
+
+    def _record_new(
+        self,
+        signature: str,
+        data: bytes,
+        result: ExecResult,
+        run_id: int | None,
+        known: dict[str, _Known],
+        corpus: list[bytes],
+        stats: FuzzStats,
+        on_crash: CrashCallback | None,
+    ) -> None:
+        stats.unique_crashes += 1
+        repro = self._save_crash(data, result)
+        finding_id: int | None = None
+        if self.memory is not None:
+            finding_id = self.memory.add_finding(
+                run_id=run_id,
+                target_id=self.target_id,
+                severity="high" if result.status == "crash" else "medium",
+                title=f"{result.status} in {self.target.name}",
+                detail=result.detail or result.output_text(800),
+                repro_path=str(repro),
+                signal=result.signal,
+                signature=signature,
+            )
+        known[signature] = _Known(finding_id, repro, len(data))
+        if len(data) <= MAX_CORPUS_ENTRY and data not in corpus and len(corpus) < MAX_CORPUS:
+            corpus.append(data)
+        if on_crash is not None:
+            on_crash(data, result, repro)

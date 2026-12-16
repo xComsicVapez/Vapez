@@ -96,7 +96,26 @@ CREATE TABLE IF NOT EXISTS notes (
     text       TEXT NOT NULL,
     FOREIGN KEY (session_id) REFERENCES sessions (id)
 );
+
+-- Developer corrections to triage. These are replayed into future LLM prompts
+-- as examples and applied directly by the offline heuristics, which is how the
+-- tool improves over time without any model training.
+CREATE TABLE IF NOT EXISTS feedback (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    finding_id INTEGER NOT NULL,
+    ts         REAL NOT NULL,
+    verdict    TEXT NOT NULL,
+    severity   TEXT,
+    note       TEXT,
+    FOREIGN KEY (finding_id) REFERENCES findings (id)
+);
 """
+
+# Columns added after the first release. Applied to existing databases on open.
+_FINDING_MIGRATIONS = {
+    "signature": "ALTER TABLE findings ADD COLUMN signature TEXT",
+    "occurrences": "ALTER TABLE findings ADD COLUMN occurrences INTEGER NOT NULL DEFAULT 1",
+}
 
 
 def _now() -> float:
@@ -125,6 +144,11 @@ class Memory:
         conn.execute("PRAGMA journal_mode=WAL;")
         conn.execute("PRAGMA foreign_keys=ON;")
         conn.executescript(_SCHEMA)
+        existing = {row["name"] for row in conn.execute("PRAGMA table_info(findings)")}
+        for column, ddl in _FINDING_MIGRATIONS.items():
+            if column not in existing:
+                conn.execute(ddl)
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_findings_sig ON findings (signature)")
         conn.execute(
             "INSERT OR IGNORE INTO meta (key, value) VALUES ('schema_version', ?)",
             (str(SCHEMA_VERSION),),
@@ -201,13 +225,23 @@ class Memory:
             UNION ALL
             SELECT created_at AS ts, 'finding' AS kind, severity AS actor, title AS summary
                 FROM findings WHERE title LIKE ? OR detail LIKE ?
+            UNION ALL
+            SELECT ts, 'feedback' AS kind, verdict AS actor, COALESCE(note, '') AS summary
+                FROM feedback WHERE note LIKE ?
             ORDER BY ts DESC LIMIT ?
             """,
-            (like, like, like, like, like, limit),
+            (like, like, like, like, like, like, limit),
         ).fetchall()
 
     # -- notes --------------------------------------------------------------
-    def add_note(self, text: str, author: str = "user") -> int:
+    def add_note(self, text: str, author: str = "user", *, dedupe: bool = False) -> int:
+        """Store a note. With ``dedupe`` an identical earlier note is reused."""
+        if dedupe:
+            row = self.conn.execute(
+                "SELECT id FROM notes WHERE author = ? AND text = ? LIMIT 1", (author, text)
+            ).fetchone()
+            if row is not None:
+                return int(row["id"])
         cur = self.conn.execute(
             "INSERT INTO notes (session_id, ts, author, text) VALUES (?, ?, ?, ?)",
             (self.session_id, _now(), author, text),
@@ -228,6 +262,9 @@ class Memory:
 
     def get_target(self, name: str) -> sqlite3.Row | None:
         return self.conn.execute("SELECT * FROM targets WHERE name = ?", (name,)).fetchone()
+
+    def get_target_by_id(self, target_id: int) -> sqlite3.Row | None:
+        return self.conn.execute("SELECT * FROM targets WHERE id = ?", (target_id,)).fetchone()
 
     def list_targets(self) -> list[sqlite3.Row]:
         return self.conn.execute("SELECT * FROM targets ORDER BY id").fetchall()
@@ -265,15 +302,99 @@ class Memory:
         detail: str | None = None,
         repro_path: str | None = None,
         signal: str | None = None,
+        signature: str | None = None,
     ) -> int:
         cur = self.conn.execute(
             "INSERT INTO findings (run_id, target_id, created_at, severity, title, detail, "
-            "repro_path, signal) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (run_id, target_id, _now(), severity, title, detail, repro_path, signal),
+            "repro_path, signal, signature) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (run_id, target_id, _now(), severity, title, detail, repro_path, signal, signature),
         )
         self.conn.commit()
         self.log("finding", f"[{severity}] {title}", data={"repro_path": repro_path, "signal": signal})
         return int(cur.lastrowid)
+
+    def bump_finding(self, finding_id: int) -> None:
+        """Count another occurrence of an already-known finding."""
+        self.conn.execute(
+            "UPDATE findings SET occurrences = occurrences + 1 WHERE id = ?", (finding_id,)
+        )
+        self.conn.commit()
+
+    def update_finding_repro(self, finding_id: int, repro_path: str) -> None:
+        self.conn.execute(
+            "UPDATE findings SET repro_path = ? WHERE id = ?", (repro_path, finding_id)
+        )
+        self.conn.commit()
+
+    def findings_by_signature(self, target_id: int | None) -> dict[str, sqlite3.Row]:
+        """Known findings for a target keyed by crash signature (oldest wins)."""
+        rows = self.conn.execute(
+            "SELECT * FROM findings WHERE signature IS NOT NULL AND target_id IS ? ORDER BY id",
+            (target_id,),
+        ).fetchall()
+        known: dict[str, sqlite3.Row] = {}
+        for row in rows:
+            known.setdefault(row["signature"], row)
+        return known
+
+    def similar_findings(
+        self, finding_id: int, signature: str | None, signal: str | None, limit: int = 3
+    ) -> list[sqlite3.Row]:
+        """Previously triaged findings that look like this one."""
+        return self.conn.execute(
+            "SELECT * FROM findings WHERE triaged = 1 AND id != ? AND "
+            "((signature IS NOT NULL AND signature = ?) OR (signal IS NOT NULL AND signal = ?)) "
+            "ORDER BY id DESC LIMIT ?",
+            (finding_id, signature, signal, limit),
+        ).fetchall()
+
+    # -- feedback (how the tool learns) -------------------------------------
+    def add_feedback(
+        self,
+        finding_id: int,
+        verdict: str,
+        *,
+        severity: str | None = None,
+        note: str | None = None,
+    ) -> int:
+        cur = self.conn.execute(
+            "INSERT INTO feedback (finding_id, ts, verdict, severity, note) VALUES (?, ?, ?, ?, ?)",
+            (finding_id, _now(), verdict, severity, note),
+        )
+        if severity:
+            self.conn.execute(
+                "UPDATE findings SET severity = ? WHERE id = ?", (severity, finding_id)
+            )
+        self.conn.commit()
+        self.log(
+            "feedback",
+            f"finding #{finding_id} marked {verdict}"
+            + (f", severity={severity}" if severity else ""),
+            actor="user",
+            data={"note": note},
+        )
+        return int(cur.lastrowid)
+
+    def feedback_examples(self, limit: int = 5) -> list[sqlite3.Row]:
+        """Most recent developer corrections, newest first, with finding context."""
+        return self.conn.execute(
+            "SELECT fb.verdict, fb.severity AS corrected_severity, fb.note, "
+            "f.title, f.signal, f.signature, f.detail "
+            "FROM feedback fb JOIN findings f ON f.id = fb.finding_id "
+            "ORDER BY fb.id DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+
+    def learned_severity(self, signature: str | None) -> str | None:
+        """Severity the developer last assigned to findings with this signature."""
+        if not signature:
+            return None
+        row = self.conn.execute(
+            "SELECT fb.severity FROM feedback fb JOIN findings f ON f.id = fb.finding_id "
+            "WHERE f.signature = ? AND fb.severity IS NOT NULL ORDER BY fb.id DESC LIMIT 1",
+            (signature,),
+        ).fetchone()
+        return str(row["severity"]) if row is not None else None
 
     def mark_triaged(self, finding_id: int, detail: str | None = None) -> None:
         if detail is None:
@@ -306,4 +427,5 @@ class Memory:
             "runs": count("runs"),
             "findings": count("findings"),
             "notes": count("notes"),
+            "feedback": count("feedback"),
         }

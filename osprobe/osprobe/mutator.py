@@ -27,6 +27,7 @@ class Mutator:
     def __init__(self, seed: int | None = None, max_len: int = MAX_LEN) -> None:
         self.rng = random.Random(seed)
         self.max_len = max_len
+        self.tokens: list[bytes] = []
         self._strategies: list[Callable[[bytearray], bytearray]] = [
             self._flip_bits,
             self._flip_bytes,
@@ -52,7 +53,10 @@ class Mutator:
         buf = bytearray(data) if data else bytearray(b"\x00")
         rounds = self.rng.randint(1, 4)
         for _ in range(rounds):
-            strategy = self.rng.choice(self._strategies)
+            if self.tokens and self.rng.random() < 0.2:
+                strategy = self._use_token
+            else:
+                strategy = self.rng.choice(self._strategies)
             buf = strategy(buf)
             if not buf:
                 buf = bytearray(b"\x00")
@@ -106,6 +110,20 @@ class Mutator:
         for _ in range(n):
             pos = self.rng.randrange(len(buf))
             buf[pos] = self.rng.randrange(256)
+        return buf
+
+    # -- dictionary mutations ------------------------------------------------
+    def set_tokens(self, tokens: list[bytes]) -> None:
+        """Set the dictionary of meaningful byte strings (magic values, keywords)."""
+        self.tokens = [t for t in tokens if t]
+
+    def _use_token(self, buf: bytearray) -> bytearray:
+        token = self.rng.choice(self.tokens)
+        pos = self.rng.randrange(len(buf) + 1)
+        if self.rng.random() < 0.5:
+            buf[pos:pos] = token
+        else:
+            buf[pos : pos + len(token)] = token
         return buf
 
     # -- structural mutations ----------------------------------------------
