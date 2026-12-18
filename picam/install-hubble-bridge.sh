@@ -34,9 +34,17 @@ grep -q '"0864"' "$LIB_DIR/hubble_lib/cloud.py"
 curl -fsSL "${BASE_URL}/hubble_bridge.py" -o "$LIB_DIR/hubble_bridge.py"
 
 if [[ ! -s "$CONFIG" ]]; then
-  read -rp "Hubble account email: " login
-  read -rsp "Hubble account password: " password
-  echo
+  if [[ -n "${HUBBLE_LOGIN:-}" && -n "${HUBBLE_PASSWORD:-}" ]]; then
+    login="$HUBBLE_LOGIN"
+    password="$HUBBLE_PASSWORD"
+  elif [[ -t 0 ]]; then
+    read -rp "Hubble account email: " login
+    read -rsp "Hubble account password: " password
+    echo
+  else
+    echo "Missing ${CONFIG}. Create it (mode 0600) or set HUBBLE_LOGIN and HUBBLE_PASSWORD." >&2
+    exit 1
+  fi
   umask 077
   python3 -c 'import json, sys; print(json.dumps({"login": sys.argv[1], "password": sys.argv[2]}))' \
     "$login" "$password" >"$CONFIG"

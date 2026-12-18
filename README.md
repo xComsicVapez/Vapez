@@ -2,6 +2,27 @@
 
 ## picam
 
+### Rebuild after a new microSD card
+
+On a fresh Raspberry Pi OS (64-bit Lite is fine for a Zero 2 W):
+
+1. In Raspberry Pi Imager, set hostname `picam`, user `pi`, Wi‑Fi, and enable SSH.
+2. Boot, then install Tailscale and join your tailnet:
+
+```bash
+curl -fsSL https://tailscale.com/install.sh | sh
+sudo tailscale up --ssh --hostname=picam-1
+```
+
+3. Install the full stack (MediaMTX + Pi camera, recordings page, motion cleanup, Hubble bridge). Until the PRs are merged, use the Hubble bridge branch, which includes everything:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/xComsicVapez/Vapez/cursor/hubble-bridge-86a4/picam/bootstrap-pi.sh \
+  | sudo BRANCH=cursor/hubble-bridge-86a4 bash
+```
+
+Put `/etc/hubble-bridge.json` on the Pi first (mode `0600`, owner `pi`) if you still have a copy of the Hubble login, so the installer does not ask for it. Old recordings that lived only on the dead card are gone unless you copied them elsewhere.
+
 Download page for the Pi Zero 2 W camera's MediaMTX recordings. It lists every recording in
 `/home/pi/recordings` with Preview and Download buttons and only listens on the Pi's
 Tailscale IP. Preview plays the recording in the page and supports skipping through it. Each
