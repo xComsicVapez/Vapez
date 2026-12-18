@@ -72,9 +72,17 @@ class ServerTest(unittest.TestCase):
         resp, body = self.get("/")
         page = body.decode()
         self.assertEqual(resp.status, 200)
-        self.assertIn(f'data-preview="/video/{NAME}"', page)
-        self.assertIn(f'href="/download/{NAME}" download', page)
+        self.assertIn(f'data-preview="/video/cam/{NAME}"', page)
+        self.assertIn(f'href="/download/cam/{NAME}" download', page)
         self.assertIn('<dialog id="player">', page)
+        self.assertIn("<h1>Pi camera recordings</h1>", page)
+        self.assertNotIn("<nav>", page)
+
+    def test_links_with_camera_serve_the_same_file(self):
+        resp, body = self.get(f"/video/cam/{NAME}", {"Range": "bytes=0-99"})
+        self.assertEqual((resp.status, body), (206, self.data[:100]))
+        resp, _ = self.get(f"/download/other/{NAME}")
+        self.assertEqual(resp.status, 404)
 
     def test_video_full(self):
         resp, body = self.get(f"/video/{NAME}")
@@ -115,6 +123,65 @@ class ServerTest(unittest.TestCase):
                      "/video/missing.mp4", "/video/notes.txt", "/elsewhere"):
             resp, _ = self.get(path)
             self.assertEqual(resp.status, 404, path)
+
+
+class MultiCameraTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.files = {}
+        for camera, name in (("hubble", "2026-12-15_22-44-02-130227.mp4"), ("cam", NAME)):
+            os.mkdir(os.path.join(self.tmp.name, camera))
+            self.files[camera] = (name, os.urandom(1000))
+            with open(os.path.join(self.tmp.name, camera, name), "wb") as f:
+                f.write(self.files[camera][1])
+        with open(os.path.join(self.tmp.name, "secret.mp4"), "wb") as f:
+            f.write(b"secret")
+        handler = recordings_web.make_handler(None, "http://pi:8889/{camera}", root=self.tmp.name)
+        handler.log_message = lambda *args: None
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.tmp.cleanup()
+
+    def get(self, path):
+        conn = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1])
+        conn.request("GET", path)
+        resp = conn.getresponse()
+        body = resp.read()
+        conn.close()
+        return resp, body
+
+    def test_each_camera_folder_gets_a_tab(self):
+        resp, body = self.get("/")
+        page = body.decode()
+        self.assertEqual(resp.status, 200)
+        self.assertIn("<h1>Pi camera recordings</h1>", page)
+        self.assertIn('<a href="/?camera=cam" aria-current="page">Pi camera</a>', page)
+        self.assertIn('<a href="/?camera=hubble">Hubble camera</a>', page)
+        self.assertIn('href="http://pi:8889/cam"', page)
+        self.assertIn(f'data-preview="/video/cam/{NAME}"', page)
+
+        resp, body = self.get("/?camera=hubble")
+        page = body.decode()
+        name = self.files["hubble"][0]
+        self.assertIn("<h1>Hubble camera recordings</h1>", page)
+        self.assertIn('href="http://pi:8889/hubble"', page)
+        self.assertIn(f'data-preview="/video/hubble/{name}"', page)
+        self.assertNotIn(NAME, page)
+
+        self.assertEqual(self.get("/?camera=missing")[0].status, 404)
+
+    def test_recordings_are_served_from_their_camera_folder(self):
+        for camera, (name, data) in self.files.items():
+            resp, body = self.get(f"/download/{camera}/{name}")
+            self.assertEqual((resp.status, body), (200, data), camera)
+        self.assertEqual(self.get(f"/video/{NAME}")[1], self.files["cam"][1])
+        for path in (f"/video/hubble/{NAME}", "/video/..%2Fsecret.mp4", "/video/../secret.mp4",
+                     "/video/hubble/..%2F..%2Fsecret.mp4", "/video/%2E%2E/secret.mp4", "/download/cam/x/" + NAME):
+            self.assertEqual(self.get(path)[0].status, 404, path)
 
 
 

@@ -20,12 +20,16 @@ NAME_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})")
 # A segment modified this recently is still being written by MediaMTX.
 RECORDING_GRACE_SECONDS = 15
 
+# Page titles for the MediaMTX path names used by the picam installers; other folders use their own name.
+CAMERA_LABELS = {"cam": "Pi camera", "hubble": "Hubble camera"}
+CAMERA_ID_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
+
 PAGE = """<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pi camera recordings</title>
+<title>{label} recordings</title>
 <style>
   :root {{ color-scheme: dark; }}
   * {{ box-sizing: border-box; }}
@@ -54,6 +58,11 @@ PAGE = """<!doctype html>
                border-radius: 8px; font: inherit; font-weight: 600; font-size: .9rem; cursor: pointer; }}
   button.btn:hover {{ background: #2c3446; }}
   .empty {{ color: #9aa3b2; padding: 40px 0; text-align: center; }}
+  nav {{ display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }}
+  nav a {{ color: #9aa3b2; text-decoration: none; padding: 7px 14px; border-radius: 999px;
+          border: 1px solid #2a3040; font-weight: 600; font-size: .9rem; }}
+  nav a:hover {{ color: #e6e8ee; }}
+  nav a[aria-current] {{ background: #2f6fed; border-color: #2f6fed; color: #fff; }}
   dialog {{ width: min(960px, 94vw); padding: 0; border: 1px solid #2a3040; border-radius: 12px;
            background: #12151b; color: #e6e8ee; }}
   dialog::backdrop {{ background: rgba(0, 0, 0, .75); }}
@@ -74,11 +83,12 @@ PAGE = """<!doctype html>
 <main>
   <header>
     <div>
-      <h1>Pi camera recordings</h1>
+      <h1>{label} recordings</h1>
       <div class="meta">{summary}</div>
     </div>
     <a class="live" href="{live_url}" target="_blank" rel="noopener">Open live view</a>
   </header>
+  {nav}
   {body}
 </main>
 <dialog id="player">
@@ -166,7 +176,34 @@ def list_recordings(directory):
     return recordings
 
 
-def render_page(recordings, live_url):
+def camera_label(camera):
+    return CAMERA_LABELS.get(camera, camera)
+
+
+def find_cameras(directory=None, root=None):
+    """Maps each camera's id (its MediaMTX path name) to its recordings folder."""
+    if not root:
+        return {os.path.basename(os.path.normpath(directory)): directory}
+    try:
+        names = [entry.name for entry in os.scandir(root) if entry.is_dir() and CAMERA_ID_RE.match(entry.name)]
+    except OSError:
+        names = []
+    names.sort(key=lambda name: (name != "cam", name.lower()))
+    return {name: os.path.join(root, name) for name in names}
+
+
+def render_nav(cameras, current):
+    if len(cameras) < 2:
+        return ""
+    links = []
+    for camera in cameras:
+        selected = ' aria-current="page"' if camera == current else ""
+        links.append(f'<a href="/?camera={quote(camera)}"{selected}>{html.escape(camera_label(camera))}</a>')
+    return "<nav>" + "".join(links) + "</nav>"
+
+
+def render_page(recordings, live_url, camera="cam", cameras=None):
+    prefix = quote(camera)
     if not recordings:
         body = '<p class="empty">No recordings yet.</p>'
         summary = "0 recordings"
@@ -185,7 +222,7 @@ def render_page(recordings, live_url):
             badge = '<span class="badge">Recording now</span>' if rec["recording"] else ""
             start_time = rec["start"].strftime("%I:%M:%S %p").lstrip("0")
             title = f'{rec["start"].strftime("%a %b %d")}, {start_time}'
-            name = quote(rec["name"])
+            name = f'{prefix}/{quote(rec["name"])}'
             sections.append(
                 "<li>"
                 f'<span class="time">{start_time}</span>'
@@ -198,8 +235,9 @@ def render_page(recordings, live_url):
             )
         sections.append("</ul>")
         body = "\n".join(sections)
-    return PAGE.format(summary=html.escape(summary), live_url=html.escape(live_url), body=body,
-                       script=SCRIPT)
+    return PAGE.format(label=html.escape(camera_label(camera)), summary=html.escape(summary),
+                       live_url=html.escape(live_url.replace("{camera}", prefix)),
+                       nav=render_nav(cameras or [camera], camera), body=body, script=SCRIPT)
 
 
 def parse_range(header, size):
@@ -270,25 +308,46 @@ def preview_index(path, stat, snapshot=None):
     return index
 
 
-def make_handler(directory, live_url):
+def make_handler(directory, live_url, root=None):
+    """Serves one recordings folder, or with root, one tab per camera folder inside root."""
+
     class Handler(BaseHTTPRequestHandler):
         server_version = "PicamRecordings/1.0"
 
         def do_GET(self):
             url = urlparse(self.path)
             path = url.path
+            query = parse_qs(url.query)
             if path == "/":
-                self.send_page()
+                self.send_page(query.get("camera", [None])[0])
             elif path.startswith("/download/"):
-                self.send_recording(unquote(path[len("/download/"):]), attachment=True)
+                self.send_recording(*self.split_target(path[len("/download/"):]), attachment=True)
             elif path.startswith("/video/"):
-                snapshot = parse_qs(url.query).get("snapshot", [None])[0]
-                self.send_recording(unquote(path[len("/video/"):]), attachment=False, snapshot=snapshot)
+                snapshot = query.get("snapshot", [None])[0]
+                self.send_recording(*self.split_target(path[len("/video/"):]), attachment=False,
+                                    snapshot=snapshot)
             else:
                 self.send_error(HTTPStatus.NOT_FOUND)
 
-        def send_page(self):
-            content = render_page(list_recordings(directory), live_url).encode()
+        @staticmethod
+        def split_target(target):
+            """Splits "<camera>/<file>" (or a bare "<file>" for the first camera) before unquoting."""
+            camera, _, name = target.rpartition("/")
+            return unquote(camera) or None, unquote(name)
+
+        def send_page(self, camera):
+            cameras = find_cameras(directory, root)
+            if not cameras:
+                recordings, camera = [], camera or "cam"
+            elif camera not in cameras:
+                if camera is not None:
+                    self.send_error(HTTPStatus.NOT_FOUND)
+                    return
+                camera = next(iter(cameras))
+                recordings = list_recordings(cameras[camera])
+            else:
+                recordings = list_recordings(cameras[camera])
+            content = render_page(recordings, live_url, camera, list(cameras)).encode()
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(content)))
@@ -296,12 +355,15 @@ def make_handler(directory, live_url):
             self.end_headers()
             self.wfile.write(content)
 
-        def send_recording(self, name, attachment, snapshot=None):
-            # Only serve plain .mp4 file names that exist directly in the recordings folder.
-            if name != os.path.basename(name) or not name.endswith(".mp4"):
+        def send_recording(self, camera, name, attachment, snapshot=None):
+            cameras = find_cameras(directory, root)
+            if camera is None and cameras:
+                camera = next(iter(cameras))
+            # Only serve plain .mp4 file names that exist directly in a camera's recordings folder.
+            if camera not in cameras or name != os.path.basename(name) or not name.endswith(".mp4"):
                 self.send_error(HTTPStatus.NOT_FOUND)
                 return
-            file_path = os.path.join(directory, name)
+            file_path = os.path.join(cameras[camera], name)
             try:
                 f = open(file_path, "rb")
             except OSError:
@@ -348,14 +410,17 @@ def make_handler(directory, live_url):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dir", default="/home/pi/recordings/cam", help="folder with the .mp4 recordings")
+    parser.add_argument("--root", help="folder with one recordings folder per camera (e.g. /home/pi/recordings); "
+                                       "each one gets its own tab, and --dir is ignored")
     parser.add_argument("--bind", default="127.0.0.1", help="address to listen on, e.g. the Pi's Tailscale IP")
     parser.add_argument("--port", type=int, default=8080)
-    parser.add_argument("--live-url", default="", help="link for the 'Open live view' button")
+    parser.add_argument("--live-url", default="",
+                        help="link for the 'Open live view' button; {camera} is replaced by the camera folder name")
     args = parser.parse_args()
 
-    live_url = args.live_url or f"http://{args.bind}:8889/cam"
-    server = ThreadingHTTPServer((args.bind, args.port), make_handler(args.dir, live_url))
-    print(f"Serving {args.dir} on http://{args.bind}:{args.port}", flush=True)
+    live_url = args.live_url or f"http://{args.bind}:8889/{{camera}}"
+    server = ThreadingHTTPServer((args.bind, args.port), make_handler(args.dir, live_url, args.root))
+    print(f"Serving {args.root or args.dir} on http://{args.bind}:{args.port}", flush=True)
     server.serve_forever()
 
 
